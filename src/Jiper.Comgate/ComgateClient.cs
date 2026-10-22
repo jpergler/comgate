@@ -95,6 +95,28 @@ public sealed class ComgateClient : IComgateClient
             };
     }
 
+    /// <inheritdoc/>
+    public async Task<GatewayConfigurationResult> UpdateConfigurationAsync(GatewayConfiguration configuration, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        GatewayConfigurationBody body = GatewayConfigurationBody.From(configuration, nameof(configuration));
+
+        GatewayConfigurationResponse response = await SendAsync(
+                HttpMethod.Post,
+                "v2.0/config.json",
+                JsonContent.Create(body, ComgateJsonContext.Default.GatewayConfigurationBody),
+                ComgateJsonContext.Default.GatewayConfigurationResponse,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return response.ToResult()
+            ?? throw new ComgateException("ComGate returned a gateway configuration with a logo or background that isn't a base64 data URI.")
+            {
+                RawCode = response.Code,
+                ComgateMessage = Redact(response.Message),
+            };
+    }
+
     private async Task<TResponse> SendAsync<TResponse>(
         HttpMethod method,
         string path,

@@ -48,6 +48,38 @@ internal static class WireFormat
     }
 
     /// <summary>
+    /// Converts IP ranges to ComGate's brace-wrapped list, e.g. <c>{1.1.1.1/32,2.2.2.0/24}</c>.
+    /// </summary>
+    public static string ToIpAddressList(IReadOnlyList<string> addresses, string paramName)
+    {
+        foreach (string address in addresses)
+        {
+            if (string.IsNullOrWhiteSpace(address) || address.AsSpan().IndexOfAny(",{}") >= 0)
+            {
+                throw new ArgumentException(
+                    $"The allowed IP address '{address}' is empty or contains ',', '{{' or '}}'.", paramName);
+            }
+        }
+
+        return $"{{{string.Join(',', addresses)}}}";
+    }
+
+    /// <summary>
+    /// Reads ComGate's brace-wrapped list of IP ranges, e.g. <c>{1.1.1.1/32,2.2.2.0/24}</c>. An empty string reads
+    /// as <see langword="null"/>, <c>{}</c> as an empty list.
+    /// </summary>
+    public static IReadOnlyList<string>? FromIpAddressList(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return value.Trim().TrimStart('{').TrimEnd('}')
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    /// <summary>
     /// Returns the value of an extensible struct, throwing if it is the uninitialized default.
     /// </summary>
     public static string RequireValue(string? value, string what, string paramName)

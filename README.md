@@ -51,6 +51,18 @@ if (status.Status == PaymentStatus.Paid)
 }
 ```
 
+Update the gateway configuration; only the values you set are sent:
+
+```csharp
+GatewayConfigurationResult config = await comgate.UpdateConfigurationAsync(new GatewayConfiguration
+{
+    Logo = new GatewayImage("image/png", await File.ReadAllBytesAsync("logo.png", cancellationToken)),
+    HeaderColor = "#F2C7AF",
+    NotificationUrl = new Uri("https://shop.example.com/comgate/notification"),
+    AllowedIpAddresses = ["203.0.113.10/32"],
+}, cancellationToken);
+```
+
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.
 
 ## Retries
