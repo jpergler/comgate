@@ -95,6 +95,32 @@ public sealed class ComgateClient : IComgateClient
             };
     }
 
+    /// <inheritdoc/>
+    public async Task<ChargeRecurringResult> ChargeRecurringAsync(ChargeRecurringRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ChargeRecurringBody body = ChargeRecurringBody.From(request, _testMode, nameof(request));
+
+        ChargeRecurringResponse response = await SendAsync(
+                HttpMethod.Post,
+                "v2.0/recurring.json",
+                JsonContent.Create(body, ComgateJsonContext.Default.ChargeRecurringBody),
+                ComgateJsonContext.Default.ChargeRecurringResponse,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (string.IsNullOrEmpty(response.TransId))
+        {
+            throw new ComgateException("ComGate charged the Recurring payment but returned no transId.")
+            {
+                RawCode = response.Code,
+                ComgateMessage = Redact(response.Message),
+            };
+        }
+
+        return new ChargeRecurringResult(response.TransId);
+    }
+
     private async Task<TResponse> SendAsync<TResponse>(
         HttpMethod method,
         string path,

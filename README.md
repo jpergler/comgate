@@ -49,6 +49,16 @@ if (status.Status == PaymentStatus.Paid)
 {
     // Fulfil the order. status.Amount and status.Fee are in major units (Fee is null when ComGate reports "unknown").
 }
+
+// Charge a Recurring payment based on a paid Payment created with InitRecurring = true. The payer does not take part.
+ChargeRecurringResult charge = await comgate.ChargeRecurringAsync(new ChargeRecurringRequest
+{
+    InitRecurringId = payment.TransId,
+    Amount = 199.90m,
+    Currency = Currency.CZK,
+    Label = "Subscription",
+    RefId = "445567",
+}, cancellationToken);
 ```
 
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.

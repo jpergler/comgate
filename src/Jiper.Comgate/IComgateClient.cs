@@ -36,4 +36,21 @@ public interface IComgateClient
     /// or returned a status this library can't read.
     /// </exception>
     Task<PaymentStatusResult> GetPaymentStatusAsync(string transId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Charges a Recurring payment (POST <c>/v2.0/recurring.json</c>) in the Test mode set in <see cref="ComgateOptions"/>,
+    /// based on an earlier Payment created with <see cref="CreatePaymentRequest.InitRecurring"/>. The payer does not take part.
+    /// </summary>
+    /// <param name="request">The Recurring payment to charge.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The new Payment's <c>transId</c>.</returns>
+    /// <exception cref="ArgumentException">
+    /// The request contains a value that can't be sent, such as an Amount with more than two decimal places.
+    /// Nothing was sent.
+    /// </exception>
+    /// <exception cref="ComgateException">
+    /// ComGate rejected the request (for example, <see cref="ComgateErrorCode.InvalidEmailForRecurring"/>)
+    /// or answered with an error. No Payment was charged.
+    /// </exception>
+    Task<ChargeRecurringResult> ChargeRecurringAsync(ChargeRecurringRequest request, CancellationToken cancellationToken = default);
 }
