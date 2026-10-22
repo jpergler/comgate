@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Jiper.Comgate.AspNetCore/Jiper.Comgate.AspNetCore.csproj" />
+    <Project Path="src/Jiper.Comgate/Jiper.Comgate.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Jiper.Comgate.Tests/Jiper.Comgate.Tests.csproj" />
+  </Folder>
+</Solution>

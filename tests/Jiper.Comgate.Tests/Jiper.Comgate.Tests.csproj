@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>jiper-comgate-tests</UserSecretsId>
+    <!-- TODO: remove once the first tests exist; exit code 8 = zero tests ran. -->
+    <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Jiper.Comgate\Jiper.Comgate.csproj" />
+    <ProjectReference Include="..\..\src\Jiper.Comgate.AspNetCore\Jiper.Comgate.AspNetCore.csproj" />
+  </ItemGroup>
+
+</Project>
