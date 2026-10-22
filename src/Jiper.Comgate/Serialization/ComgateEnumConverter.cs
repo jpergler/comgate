@@ -43,18 +43,26 @@ internal sealed class ComgateEnumConverter<[DynamicallyAccessedMembers(Dynamical
             throw new JsonException($"Expected a string for {typeof(TEnum).Name}, got {reader.TokenType}.");
         }
 
-        string value = reader.GetString()!;
+        return FromWireValue(reader.GetString()!);
+    }
+
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(ToWireValue(value));
+    }
+
+    /// <summary>
+    /// Returns the member for a wire value, or the <c>Unknown</c> member for a value with no matching member.
+    /// </summary>
+    /// <exception cref="JsonException">The value has no matching member and the enum has no <c>Unknown</c> member.</exception>
+    public static TEnum FromWireValue(string value)
+    {
         if (FromWire.TryGetValue(value, out TEnum member))
         {
             return member;
         }
 
         return UnknownMember ?? throw new JsonException($"'{value}' is not a known {typeof(TEnum).Name} value.");
-    }
-
-    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options)
-    {
-        writer.WriteStringValue(ToWireValue(value));
     }
 
     public static string ToWireValue(TEnum value)

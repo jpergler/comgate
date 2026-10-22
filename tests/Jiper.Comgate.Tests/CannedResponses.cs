@@ -17,6 +17,45 @@ internal static class CannedResponses
         return Json(HttpStatusCode.Created, $$"""{"code":0,"message":"OK","transId":"{{TransId}}","redirect":"{{Redirect}}"}""");
     }
 
+    /// <summary>GET /v2.0/payment/transId/{transId}.json, response 200, with every documented field.</summary>
+    public static HttpResponseMessage PaymentStatus(
+        string status = "PAID",
+        string fee = "\"250\"",
+        string? errorReason = "3DS_AUTH_FAIL",
+        string? appliedFeeType = "NON_EU_CONSUMER")
+    {
+        return Json(
+            HttpStatusCode.OK,
+            $$"""
+            {
+              "code": 0,
+              "message": "OK",
+              "test": "false",
+              "price": "10050",
+              "curr": "CZK",
+              "label": "Beatles - Help",
+              "refId": "2010102600",
+              "payerId": "payer-7",
+              "method": "CARD_CZ_CSOB_2",
+              "account": "acc-1",
+              "email": "platce@email.com",
+              "name": "SKU-1",
+              "phone": "+420777112233",
+              "transId": "{{TransId}}",
+              "status": "{{status}}",
+              "payerName": "Jan Novák",
+              "payerAcc": "123456789/0800",
+              "fee": {{fee}},
+              "vs": "2010102600",
+              "cardValid": "12/2030",
+              "cardNumber": "516844******1234",
+              "appliedFee": 120,
+              "appliedFeeType": "{{appliedFeeType}}",
+              "paymentErrorReason": "{{errorReason}}"
+            }
+            """);
+    }
+
     /// <summary>A ComGate error inside a successful HTTP response.</summary>
     public static HttpResponseMessage Error(int code, string message)
     {
