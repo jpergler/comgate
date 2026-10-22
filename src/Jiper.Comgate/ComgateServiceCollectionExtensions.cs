@@ -4,7 +4,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
+// DI extensions live in Microsoft's namespace, as recommended for library authors (ADR-0005).
+#pragma warning disable IDE0130
+// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
+#pragma warning restore IDE0130
 
 /// <summary>
 /// Registers the ComGate client in a service collection.
