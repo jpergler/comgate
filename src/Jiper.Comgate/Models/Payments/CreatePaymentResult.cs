@@ -1,4 +1,4 @@
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// A created Payment.

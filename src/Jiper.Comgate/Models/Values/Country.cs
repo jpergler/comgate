@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 using Jiper.Comgate.Serialization;
 
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// The country that limits which Payment methods the gateway offers (the API's <c>country</c>).

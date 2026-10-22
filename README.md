@@ -26,6 +26,9 @@ Targets `net10.0`.
 `TestMode` has no default: startup fails unless it is set to `true` or `false`, because ComGate treats a request without `test` as production.
 
 ```csharp
+using Jiper.Comgate;
+using Jiper.Comgate.Models;
+
 builder.Services.AddComgate(builder.Configuration.GetSection("Comgate"));
 
 // Inject IComgateClient:

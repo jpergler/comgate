@@ -1,5 +1,7 @@
 using System.Net;
 
+using Jiper.Comgate.Models;
+
 namespace Jiper.Comgate.Tests;
 
 public sealed class ErrorHandlingTests

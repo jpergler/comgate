@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 using Jiper.Comgate.Serialization;
 
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// A currency ComGate accepts (ISO 4217, the API's <c>curr</c>).

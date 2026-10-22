@@ -390,7 +390,8 @@ dotnet_naming_style.s_camelcase.capitalization = camel_case
 
 #### Jiper.Comgate namespace layout ####
 
-# Public types share the flat Jiper.Comgate namespace; folders only organise files by API area.
+# Public types live in Jiper.Comgate (client, options, errors) or Jiper.Comgate.Models (everything else).
+# Folders below Models/ only organise files by API area and add no namespace (ADR-0005).
 [src/Jiper.Comgate/**.cs]
 dotnet_style_namespace_match_folder = false
 

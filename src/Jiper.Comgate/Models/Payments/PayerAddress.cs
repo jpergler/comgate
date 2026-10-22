@@ -1,4 +1,4 @@
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// A postal address of the payer.

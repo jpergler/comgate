@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 using Jiper.Comgate.Serialization;
 
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// What the basket contains (the API's <c>category</c>).

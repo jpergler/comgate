@@ -1,4 +1,4 @@
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// A Payment method code, or an expression selecting which methods the payer may choose from

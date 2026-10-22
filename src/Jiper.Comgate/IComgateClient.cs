@@ -1,3 +1,5 @@
+using Jiper.Comgate.Models;
+
 namespace Jiper.Comgate;
 
 /// <summary>

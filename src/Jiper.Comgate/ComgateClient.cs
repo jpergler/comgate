@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
+using Jiper.Comgate.Models;
 using Jiper.Comgate.Serialization;
 
 namespace Jiper.Comgate;

@@ -1,4 +1,4 @@
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// A request to create a Payment (POST <c>/v2.0/payment.json</c>).
@@ -58,7 +58,7 @@ public sealed record CreatePaymentRequest
     public DeliveryMethod? DeliveryMethod { get; init; }
 
     /// <summary>
-    /// The delivery address, used with <see cref="Jiper.Comgate.DeliveryMethod.HomeDelivery"/>
+    /// The delivery address, used with <see cref="DeliveryMethod.HomeDelivery"/>
     /// (<c>homeDeliveryCity</c>, <c>homeDeliveryStreet</c>, <c>homeDeliveryPostalCode</c>, <c>homeDeliveryCountry</c>).
     /// </summary>
     public PayerAddress? HomeDeliveryAddress { get; init; }

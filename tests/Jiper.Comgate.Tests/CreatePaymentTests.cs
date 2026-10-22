@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
 
+using Jiper.Comgate.Models;
+
 namespace Jiper.Comgate.Tests;
 
 public sealed class CreatePaymentTests

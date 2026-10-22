@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 
+using Jiper.Comgate.Models;
+
 namespace Jiper.Comgate.Serialization;
 
 internal sealed class CreatePaymentBody

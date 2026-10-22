@@ -1,4 +1,4 @@
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// The language of the payment gateway's instructions for the payer (ISO 639-1, the API's <c>lang</c>).

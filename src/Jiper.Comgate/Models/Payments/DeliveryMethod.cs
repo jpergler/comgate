@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 using Jiper.Comgate.Serialization;
 
-namespace Jiper.Comgate;
+namespace Jiper.Comgate.Models;
 
 /// <summary>
 /// How the order is delivered (the API's <c>delivery</c>).
