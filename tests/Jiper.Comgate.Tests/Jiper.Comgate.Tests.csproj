@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <UserSecretsId>jiper-comgate-tests</UserSecretsId>
+    <UserSecretsId>Jiper.Comgate.Tests</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
