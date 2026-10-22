@@ -21,12 +21,12 @@ internal sealed class CreatePaymentBody
     [JsonPropertyName("billingAddrStreet")] public string? BillingAddrStreet { get; init; }
     [JsonPropertyName("billingAddrPostalCode")] public string? BillingAddrPostalCode { get; init; }
     [JsonPropertyName("billingAddrCountry")] public string? BillingAddrCountry { get; init; }
-    [JsonPropertyName("delivery")] public Delivery? Delivery { get; init; }
+    [JsonPropertyName("delivery")] public DeliveryMethod? Delivery { get; init; }
     [JsonPropertyName("homeDeliveryCity")] public string? HomeDeliveryCity { get; init; }
     [JsonPropertyName("homeDeliveryStreet")] public string? HomeDeliveryStreet { get; init; }
     [JsonPropertyName("homeDeliveryPostalCode")] public string? HomeDeliveryPostalCode { get; init; }
     [JsonPropertyName("homeDeliveryCountry")] public string? HomeDeliveryCountry { get; init; }
-    [JsonPropertyName("category")] public Category? Category { get; init; }
+    [JsonPropertyName("category")] public BasketCategory? Category { get; init; }
     [JsonPropertyName("preauth")] public bool? Preauth { get; init; }
     [JsonPropertyName("initRecurring")] public bool? InitRecurring { get; init; }
     [JsonPropertyName("verification")] public bool? Verification { get; init; }
@@ -61,12 +61,12 @@ internal sealed class CreatePaymentBody
             BillingAddrStreet = request.BillingAddress?.Street,
             BillingAddrPostalCode = request.BillingAddress?.PostalCode,
             BillingAddrCountry = request.BillingAddress?.Country,
-            Delivery = request.Delivery,
+            Delivery = request.DeliveryMethod,
             HomeDeliveryCity = request.HomeDeliveryAddress?.City,
             HomeDeliveryStreet = request.HomeDeliveryAddress?.Street,
             HomeDeliveryPostalCode = request.HomeDeliveryAddress?.PostalCode,
             HomeDeliveryCountry = request.HomeDeliveryAddress?.Country,
-            Category = request.Category,
+            Category = request.BasketCategory,
             Preauth = request.Preauthorization,
             InitRecurring = request.InitRecurring,
             Verification = request.Verification,
@@ -79,10 +79,4 @@ internal sealed class CreatePaymentBody
             EnableApplePayGooglePay = request.EnableApplePayGooglePay,
         };
     }
-}
-
-internal sealed class CreatePaymentResponse : ComgateResponse
-{
-    [JsonPropertyName("transId")] public string? TransId { get; set; }
-    [JsonPropertyName("redirect")] public string? Redirect { get; set; }
 }

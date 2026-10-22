@@ -7,8 +7,8 @@ namespace Jiper.Comgate;
 /// <summary>
 /// How the order is delivered (the API's <c>delivery</c>).
 /// </summary>
-[JsonConverter(typeof(ComgateEnumConverter<Delivery>))]
-public enum Delivery
+[JsonConverter(typeof(ComgateEnumConverter<DeliveryMethod>))]
+public enum DeliveryMethod
 {
     /// <summary>Delivered to the payer's address (<c>HOME_DELIVERY</c>).</summary>
     [ComgateValue("HOME_DELIVERY")] HomeDelivery = 1,

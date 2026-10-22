@@ -7,8 +7,8 @@ namespace Jiper.Comgate;
 /// <summary>
 /// What the basket contains (the API's <c>category</c>).
 /// </summary>
-[JsonConverter(typeof(ComgateEnumConverter<Category>))]
-public enum Category
+[JsonConverter(typeof(ComgateEnumConverter<BasketCategory>))]
+public enum BasketCategory
 {
     /// <summary>Physical goods only (<c>PHYSICAL_GOODS_ONLY</c>).</summary>
     [ComgateValue("PHYSICAL_GOODS_ONLY")] PhysicalGoodsOnly = 1,

@@ -52,19 +52,19 @@ public sealed record CreatePaymentRequest
     public string? ProductName { get; init; }
 
     /// <summary>The billing address (<c>billingAddrCity</c>, <c>billingAddrStreet</c>, <c>billingAddrPostalCode</c>, <c>billingAddrCountry</c>).</summary>
-    public Address? BillingAddress { get; init; }
+    public PayerAddress? BillingAddress { get; init; }
 
     /// <summary>How the order is delivered (<c>delivery</c>).</summary>
-    public Delivery? Delivery { get; init; }
+    public DeliveryMethod? DeliveryMethod { get; init; }
 
     /// <summary>
-    /// The delivery address, used with <see cref="Comgate.Delivery.HomeDelivery"/>
+    /// The delivery address, used with <see cref="Jiper.Comgate.DeliveryMethod.HomeDelivery"/>
     /// (<c>homeDeliveryCity</c>, <c>homeDeliveryStreet</c>, <c>homeDeliveryPostalCode</c>, <c>homeDeliveryCountry</c>).
     /// </summary>
-    public Address? HomeDeliveryAddress { get; init; }
+    public PayerAddress? HomeDeliveryAddress { get; init; }
 
     /// <summary>What the basket contains (<c>category</c>).</summary>
-    public Category? Category { get; init; }
+    public BasketCategory? BasketCategory { get; init; }
 
     /// <summary>Whether to create a card Preauthorization instead of a normal Payment (<c>preauth</c>).</summary>
     public bool? Preauthorization { get; init; }

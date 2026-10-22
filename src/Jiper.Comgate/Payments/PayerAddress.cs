@@ -3,7 +3,7 @@ namespace Jiper.Comgate;
 /// <summary>
 /// A postal address of the payer.
 /// </summary>
-public sealed record Address
+public sealed record PayerAddress
 {
     /// <summary>The city, e.g. Hradec Králové.</summary>
     public string? City { get; init; }
