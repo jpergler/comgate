@@ -95,12 +95,53 @@ public sealed class ComgateClient : IComgateClient
             };
     }
 
+    /// <inheritdoc/>
+    public async Task CapturePreauthorizationAsync(string transId, decimal? amount = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(transId);
+        CapturePreauthorizationBody body = new()
+        {
+            Amount = amount is { } value ? WireFormat.ToMinorUnits(value, nameof(amount)) : null,
+        };
+
+        await SendAsync(
+                HttpMethod.Put,
+                PreauthorizationPath(transId),
+                JsonContent.Create(body, ComgateJsonContext.Default.CapturePreauthorizationBody),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task ReleasePreauthorizationAsync(string transId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(transId);
+
+        await SendAsync(HttpMethod.Delete, PreauthorizationPath(transId), null, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string PreauthorizationPath(string transId)
+    {
+        return $"v2.0/preauth/transId/{Uri.EscapeDataString(transId)}.json";
+    }
+
+    /// <summary>
+    /// Sends a request whose response carries only the <c>code</c> / <c>message</c> envelope.
+    /// A 204 No Content, which the YAML documents next to 200, counts as success.
+    /// </summary>
+    private Task<ComgateResponse> SendAsync(HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken)
+    {
+        return SendAsync(
+            method, path, content, ComgateJsonContext.Default.ComgateResponse, cancellationToken, noContentResult: new ComgateResponse { Code = 0 });
+    }
+
     private async Task<TResponse> SendAsync<TResponse>(
         HttpMethod method,
         string path,
         HttpContent? content,
         JsonTypeInfo<TResponse> responseType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TResponse? noContentResult = null)
         where TResponse : ComgateResponse
     {
         using HttpRequestMessage request = new(method, new Uri(BaseAddress, path));
@@ -120,6 +161,11 @@ public sealed class ComgateClient : IComgateClient
                     $"ComGate answered {method} /{path} with HTTP {(int)response.StatusCode} ({response.StatusCode})"),
                 envelope,
                 response.StatusCode);
+        }
+
+        if (noContentResult is not null && response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return noContentResult;
         }
 
         TResponse result;

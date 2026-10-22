@@ -56,6 +56,12 @@ internal static class CannedResponses
             """);
     }
 
+    /// <summary>PUT and DELETE /v2.0/preauth/transId/{transId}.json, response 200.</summary>
+    public static HttpResponseMessage Ok()
+    {
+        return Json(HttpStatusCode.OK, """{"code":0,"message":"OK"}""");
+    }
+
     /// <summary>A ComGate error inside a successful HTTP response.</summary>
     public static HttpResponseMessage Error(int code, string message)
     {
