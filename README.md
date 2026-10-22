@@ -43,6 +43,12 @@ CreatePaymentResult payment = await comgate.CreatePaymentAsync(new CreatePayment
 }, cancellationToken);
 
 // Store payment.TransId and redirect the payer to payment.Redirect.
+
+PaymentStatusResult status = await comgate.GetPaymentStatusAsync(payment.TransId, cancellationToken);
+if (status.Status == PaymentStatus.Paid)
+{
+    // Fulfil the order. status.Amount and status.Fee are in major units (Fee is null when ComGate reports "unknown").
+}
 ```
 
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.

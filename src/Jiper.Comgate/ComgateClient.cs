@@ -74,6 +74,27 @@ public sealed class ComgateClient : IComgateClient
         return new CreatePaymentResult(response.TransId, redirect);
     }
 
+    /// <inheritdoc/>
+    public async Task<PaymentStatusResult> GetPaymentStatusAsync(string transId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(transId);
+
+        PaymentStatusResponse response = await SendAsync(
+                HttpMethod.Get,
+                $"v2.0/payment/transId/{Uri.EscapeDataString(transId)}.json",
+                null,
+                ComgateJsonContext.Default.PaymentStatusResponse,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return response.ToResult()
+            ?? throw new ComgateException("ComGate returned a Payment status without one of transId, status, test, price, curr, label or refId.")
+            {
+                RawCode = response.Code,
+                ComgateMessage = Redact(response.Message),
+            };
+    }
+
     private async Task<TResponse> SendAsync<TResponse>(
         HttpMethod method,
         string path,
