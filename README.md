@@ -50,6 +50,18 @@ if (status.Status == PaymentStatus.Paid)
     // Fulfil the order. status.Amount and status.Fee are in major units (Fee is null when ComGate reports "unknown").
 }
 
+// Cancel a PENDING Payment, or refund a paid one in full or in part:
+await comgate.CancelPaymentAsync(payment.TransId, cancellationToken);
+await comgate.RefundAsync(new RefundRequest { TransId = payment.TransId, Amount = 50m }, cancellationToken);
+
+// Refund a terminal (POS) Payment by its variable symbol and date:
+await comgate.RefundPosAsync(new PosRefundRequest
+{
+    VariableSymbol = "7654321",
+    Amount = 50m,
+    Date = new DateOnly(2026, 10, 22),
+}, cancellationToken);
+
 // List the methods to render your own picker; pass method.Id as CreatePaymentRequest.Method.
 IReadOnlyList<PaymentMethodDetails> methods = await comgate.GetPaymentMethodsAsync(
     new GetPaymentMethodsRequest { Currency = Currency.CZK, Language = Language.English, Amount = 199.90m },
@@ -85,7 +97,7 @@ ComgateClient comgate = new(httpClient, new ComgateOptions { Merchant = "123456"
 
 ## Retries
 
-The client never retries requests. Payment creation has no idempotency key, so retrying a timed-out POST can create a second payment. If you add resilience to the `HttpClient`, retry GET operations only.
+The client never retries requests. Payment creation and refunds have no idempotency key, so retrying a timed-out POST can create a second payment or refund twice. If you add resilience to the `HttpClient`, retry GET operations only.
 
 ## Development
 

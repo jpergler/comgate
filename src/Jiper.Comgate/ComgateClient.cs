@@ -100,6 +100,56 @@ public sealed class ComgateClient : IComgateClient
     }
 
     /// <inheritdoc/>
+    public async Task CancelPaymentAsync(string transId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(transId);
+
+        await SendAsync(
+                HttpMethod.Delete,
+                $"v2.0/payment/transId/{Uri.EscapeDataString(transId)}.json",
+                query: "",
+                content: null,
+                ComgateJsonContext.Default.ComgateResponse,
+                hasEnvelope: true,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task RefundAsync(RefundRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        RefundBody body = RefundBody.From(request, _testMode, nameof(request));
+
+        await SendAsync(
+                HttpMethod.Post,
+                "v2.0/refund.json",
+                query: "",
+                JsonContent.Create(body, ComgateJsonContext.Default.RefundBody),
+                ComgateJsonContext.Default.ComgateResponse,
+                hasEnvelope: true,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task RefundPosAsync(PosRefundRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        PosRefundBody body = PosRefundBody.From(request, nameof(request));
+
+        await SendAsync(
+                HttpMethod.Post,
+                "v2.0/refundPos.json",
+                query: "",
+                JsonContent.Create(body, ComgateJsonContext.Default.PosRefundBody),
+                ComgateJsonContext.Default.ComgateResponse,
+                hasEnvelope: true,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<PaymentMethodDetails>> GetPaymentMethodsAsync(
         GetPaymentMethodsRequest request, CancellationToken cancellationToken = default)
     {

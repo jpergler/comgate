@@ -56,6 +56,12 @@ internal static class CannedResponses
             """);
     }
 
+    /// <summary>The <c>code</c> / <c>message</c> response of cancel, refund and refundPos, response 200.</summary>
+    public static HttpResponseMessage Ok()
+    {
+        return Json(HttpStatusCode.OK, """{"code":0,"message":"OK"}""");
+    }
+
     /// <summary>GET /v2.0/method.json, response 200 (no code/message envelope).</summary>
     public static HttpResponseMessage PaymentMethods()
     {
