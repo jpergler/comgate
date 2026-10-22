@@ -63,14 +63,25 @@ The client never retries requests. Payment creation has no idempotency key, so r
 - `docs/adr/` — architecture decisions.
 - `CONTEXT.md` — domain glossary.
 
-Integration tests against ComGate's test mode run only when credentials are provided, either via environment variables or user secrets:
+Integration tests call the real ComGate API, always in Test mode. They run only when credentials are provided, either via user secrets on the test project:
 
 ```sh
 dotnet user-secrets --project tests/Jiper.Comgate.Tests set Comgate:Merchant <merchant-id>
 dotnet user-secrets --project tests/Jiper.Comgate.Tests set Comgate:Secret <secret>
 ```
 
-Without them, the integration tests are skipped.
+or via the environment variables `Comgate__Merchant` and `Comgate__Secret` (these win over user secrets). CI sets them from the repository secrets `COMGATE_MERCHANT` and `COMGATE_SECRET`.
+
+Without credentials, the integration tests are reported as skipped and `dotnet test` still passes.
+
+Integration tests carry the trait `Category=Integration`, so you can run them on their own or leave them out:
+
+```sh
+dotnet test -- --filter-trait "Category=Integration"
+dotnet test -- --filter-not-trait "Category=Integration"
+```
+
+Each run creates real Test-mode Payments (visible in the Client Portal); they stay PENDING until they expire.
 
 ## Releasing
 
