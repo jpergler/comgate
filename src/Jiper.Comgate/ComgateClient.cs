@@ -56,8 +56,10 @@ public sealed class ComgateClient : IComgateClient
         CreatePaymentResponse response = await SendAsync(
                 HttpMethod.Post,
                 "v2.0/payment.json",
+                query: "",
                 JsonContent.Create(body, ComgateJsonContext.Default.CreatePaymentBody),
                 ComgateJsonContext.Default.CreatePaymentResponse,
+                hasEnvelope: true,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -82,8 +84,10 @@ public sealed class ComgateClient : IComgateClient
         PaymentStatusResponse response = await SendAsync(
                 HttpMethod.Get,
                 $"v2.0/payment/transId/{Uri.EscapeDataString(transId)}.json",
-                null,
+                query: "",
+                content: null,
                 ComgateJsonContext.Default.PaymentStatusResponse,
+                hasEnvelope: true,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -95,15 +99,88 @@ public sealed class ComgateClient : IComgateClient
             };
     }
 
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PaymentMethodDetails>> GetPaymentMethodsAsync(
+        GetPaymentMethodsRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        string query = PaymentMethodsQuery.From(request, nameof(request));
+
+        PaymentMethodsResponse response = await SendAsync(
+                HttpMethod.Get,
+                "v2.0/method.json",
+                query,
+                content: null,
+                ComgateJsonContext.Default.PaymentMethodsResponse,
+                hasEnvelope: false,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (response.Methods is null || response.Methods.Exists(static method => string.IsNullOrWhiteSpace(method.Id)))
+        {
+            throw new ComgateException("ComGate returned no list of Payment methods, or a method without an id.");
+        }
+
+        return response.Methods.ConvertAll(static method => new PaymentMethodDetails
+        {
+            Id = new PaymentMethod(method.Id!),
+            Group = method.Group,
+            GroupLabel = method.GroupLabel,
+            Name = method.Name,
+            ShortName = method.ShortName,
+            Description = method.Description,
+            Logo = WireFormat.ToUri(method.Logo),
+            Logo120Centered = WireFormat.ToUri(method.Logo120Centered),
+            Logo240 = WireFormat.ToUri(method.Logo240),
+            Logo240Centered = WireFormat.ToUri(method.Logo240Centered),
+            Logo150Square = WireFormat.ToUri(method.Logo150Square),
+            Logo100Square = WireFormat.ToUri(method.Logo100Square),
+        });
+    }
+
+    /// <inheritdoc/>
+    public async Task<string> GetApplePayDomainAssociationAsync(Currency? currency = null, CancellationToken cancellationToken = default)
+    {
+        string query = currency is { } value
+            ? "?currency=" + ComgateEnumConverter<Currency>.ToWireValue(value)
+            : "";
+
+        ApplePayDomainAssociationResponse response = await SendAsync(
+                HttpMethod.Get,
+                "v2.0/appleDomainAssociation.json",
+                query,
+                content: null,
+                ComgateJsonContext.Default.ApplePayDomainAssociationResponse,
+                hasEnvelope: false,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return string.IsNullOrEmpty(response.FileContent)
+            ? throw new ComgateException("ComGate returned no Apple Pay domain association file content.")
+            : response.FileContent;
+    }
+
+    /// <param name="method">The HTTP method.</param>
+    /// <param name="path">The path relative to the base address. Error messages quote it, so it carries no data.</param>
+    /// <param name="query">The query string including its leading <c>?</c>, or an empty string.</param>
+    /// <param name="content">The request body, if any.</param>
+    /// <param name="responseType">The type to read the response as.</param>
+    /// <param name="hasEnvelope">
+    /// Whether every response carries the <c>code</c> / <c>message</c> envelope. When it doesn't, a missing
+    /// <c>code</c> means success and only a non-zero one is an error.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the request.</param>
     private async Task<TResponse> SendAsync<TResponse>(
         HttpMethod method,
         string path,
+        string query,
         HttpContent? content,
         JsonTypeInfo<TResponse> responseType,
+        bool hasEnvelope,
         CancellationToken cancellationToken)
         where TResponse : ComgateResponse
     {
-        using HttpRequestMessage request = new(method, new Uri(BaseAddress, path));
+        using HttpRequestMessage request = new(method, new Uri(BaseAddress, path + query));
         request.Headers.Authorization = _authorization;
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Content = content;
@@ -136,7 +213,7 @@ public sealed class ComgateClient : IComgateClient
             };
         }
 
-        if (result.Code is not 0)
+        if (hasEnvelope ? result.Code is not 0 : result.Code is not (null or 0))
         {
             throw CreateException($"ComGate rejected {method} /{path}", result, response.StatusCode);
         }

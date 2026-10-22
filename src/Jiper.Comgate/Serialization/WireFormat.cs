@@ -48,6 +48,22 @@ internal static class WireFormat
     }
 
     /// <summary>
+    /// Converts a boolean to the lower-case <c>true</c> / <c>false</c> ComGate expects in query strings.
+    /// </summary>
+    public static string ToBoolean(bool value)
+    {
+        return value ? "true" : "false";
+    }
+
+    /// <summary>
+    /// Converts a URL ComGate sent to a <see cref="Uri"/>, or <see langword="null"/> when it is missing or not an absolute URL.
+    /// </summary>
+    public static Uri? ToUri(string? value)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ? uri : null;
+    }
+
+    /// <summary>
     /// Returns the value of an extensible struct, throwing if it is the uninitialized default.
     /// </summary>
     public static string RequireValue(string? value, string what, string paramName)
