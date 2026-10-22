@@ -53,6 +53,28 @@ if (status.Status == PaymentStatus.Paid)
 
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.
 
+### Several merchant accounts
+
+Register each extra account under a key, with its own options (each is validated separately, so each needs its own `TestMode`), and inject it with `[FromKeyedServices]`. The unkeyed registration keeps working alongside:
+
+```csharp
+builder.Services.AddComgate(builder.Configuration.GetSection("Comgate"));
+builder.Services.AddComgate("sk", builder.Configuration.GetSection("ComgateSk"));
+
+public sealed class SlovakCheckout([FromKeyedServices("sk")] IComgateClient comgate) { /* ... */ }
+```
+
+Each key gets its own named `HttpClient` from `IHttpClientFactory`; the returned builder configures only that account's handlers.
+
+### Without dependency injection
+
+For consoles and scripts, construct the client directly. It sends the same requests as the registered one:
+
+```csharp
+using HttpClient httpClient = new();
+ComgateClient comgate = new(httpClient, new ComgateOptions { Merchant = "123456", Secret = secret, TestMode = true });
+```
+
 ## Retries
 
 The client never retries requests. Payment creation has no idempotency key, so retrying a timed-out POST can create a second payment. If you add resilience to the `HttpClient`, retry GET operations only.
