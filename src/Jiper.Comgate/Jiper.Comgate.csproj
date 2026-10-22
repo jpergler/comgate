@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <Description>Typed .NET client for the ComGate payment gateway REST API v2.0.</Description>
+    <!-- Source-generated options binding keeps AddComgate(IConfiguration) trim- and AOT-safe. -->
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
   </PropertyGroup>
 
   <ItemGroup>
