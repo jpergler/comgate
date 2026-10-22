@@ -17,7 +17,7 @@ internal sealed class IntegrationTestHost : IDisposable
     public const string SkipReason =
         "ComGate credentials not set (Comgate__Merchant and Comgate__Secret, or user secrets Comgate:Merchant and Comgate:Secret).";
 
-    private static readonly IConfigurationSection Section = new ConfigurationBuilder()
+    private static readonly IConfigurationSection Configuration = new ConfigurationBuilder()
         .AddUserSecrets(typeof(IntegrationTestHost).Assembly, optional: true)
         .AddEnvironmentVariables()
         .Build()
@@ -27,23 +27,19 @@ internal sealed class IntegrationTestHost : IDisposable
 
     private IntegrationTestHost()
     {
-        IConfiguration configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Comgate:Merchant"] = Section["Merchant"],
-                ["Comgate:Secret"] = Section["Secret"],
-                ["Comgate:TestMode"] = "true",
-            })
-            .Build();
-
         ServiceCollection services = new();
-        services.AddComgate(configuration.GetSection("Comgate"));
+        services.AddComgate(options =>
+        {
+            options.Merchant = Configuration["Merchant"]!;
+            options.Secret = Configuration["Secret"]!;
+            options.TestMode = true;
+        });
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
     /// <summary>Whether both the merchant and the secret are configured.</summary>
     public static bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(Section["Merchant"]) && !string.IsNullOrWhiteSpace(Section["Secret"]);
+        !string.IsNullOrWhiteSpace(Configuration["Merchant"]) && !string.IsNullOrWhiteSpace(Configuration["Secret"]);
 
     public IComgateClient Client => _provider.GetRequiredService<IComgateClient>();
 
