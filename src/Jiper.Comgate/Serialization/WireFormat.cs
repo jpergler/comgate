@@ -70,4 +70,12 @@ internal static class WireFormat
     {
         return value ?? throw new ArgumentException($"{what} is not set.", paramName);
     }
+
+    /// <summary>
+    /// Returns <see langword="null"/> for an optional value ComGate sent empty or as white space.
+    /// </summary>
+    public static string? NullIfEmpty(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
 }

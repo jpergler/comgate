@@ -103,4 +103,28 @@ public interface IComgateClient
     /// <returns>The file content, to serve as is.</returns>
     /// <exception cref="ComgateException">ComGate rejected the request or answered with an error.</exception>
     Task<string> GetApplePayDomainAssociationAsync(Currency? currency = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lists the Transfers made on a day (GET <c>/v2.0/transferList/date/{date}.json</c>). In Test mode, ComGate
+    /// returns predefined sample Transfers.
+    /// </summary>
+    /// <param name="transferDate">The day of the Transfers, in Europe/Prague time.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The Transfers, or an empty list when there were none.</returns>
+    /// <exception cref="ComgateException">
+    /// ComGate rejected the request, answered with an error, or returned a Transfer this library can't read.
+    /// </exception>
+    Task<IReadOnlyList<Transfer>> GetTransferListAsync(DateOnly transferDate, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the Payments in a Transfer (GET <c>/v2.0/singleTransfer/transferId/{transferId}.json</c>). In Test mode,
+    /// ComGate returns the detail of a predefined sample Transfer.
+    /// </summary>
+    /// <param name="transferId">ComGate's identifier of the Transfer, from <see cref="GetTransferListAsync"/>.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>One row per Payment in the Transfer, with Amounts in major units.</returns>
+    /// <exception cref="ComgateException">
+    /// ComGate rejected the request, answered with an error, or returned a row this library can't read.
+    /// </exception>
+    Task<IReadOnlyList<TransferPayment>> GetTransferDetailAsync(long transferId, CancellationToken cancellationToken = default);
 }

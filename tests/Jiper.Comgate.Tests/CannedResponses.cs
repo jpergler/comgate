@@ -87,6 +87,61 @@ internal static class CannedResponses
         return Json(HttpStatusCode.OK, $$"""{"fileContent":"{{AppleDomainAssociation}}"}""");
     }
 
+    /// <summary>GET /v2.0/transferList/date/{date}.json, response 200.</summary>
+    public static HttpResponseMessage TransferList()
+    {
+        return Json(
+            HttpStatusCode.OK,
+            """
+            [
+              {"transferId":1234567,"transferDate":"2023-01-25","accountCounterparty":"0/0000","accountOutgoing":"123456789/0000","variableSymbol":"12345678"},
+              {"transferId":"1234568","transferDate":"2023-01-25","accountCounterparty":"","accountOutgoing":"123456789/0000","variableSymbol":""}
+            ]
+            """);
+    }
+
+    /// <summary>
+    /// GET /v2.0/singleTransfer/transferId/{transferId}.json, response 200, with one row and every documented field.
+    /// </summary>
+    public static HttpResponseMessage TransferDetail(
+        string createdAt = "2023-01-06 14:11:30",
+        string paidAt = "\"2023-01-06 14:21:30\"",
+        string processorFee = "\"-0,15\"",
+        string billingMonth = "null",
+        string product = "null")
+    {
+        return Json(
+            HttpStatusCode.OK,
+            $$"""
+            [
+              {
+                "typ": 1,
+                "Merchant": "123456",
+                "Datum založení": "{{createdAt}}",
+                "Datum zaplacení": {{paidAt}},
+                "Datum převodu": "2023-01-10",
+                "Měsíc fakturace": {{billingMonth}},
+                "ID Comgate": "{{TransId}}",
+                "Metoda": "Card payment",
+                "Produkt": {{product}},
+                "Popis": "description eshop payment",
+                "E-mail plátce": "name.lastname@email.cz",
+                "Variabilní symbol plátce": "123456789",
+                "Variabilní symbol převodu": "987654321",
+                "ID od klienta": "1234",
+                "Měna": "EUR",
+                "Potvrzená částka": "10,00",
+                "Převedená částka": "9,65",
+                "Poplatek celkem": "0,35",
+                "Poplatek mezibankovní": "0,25",
+                "Poplatek asociace": "0,25",
+                "Poplatek zpracovatel": {{processorFee}},
+                "Typ karty": "EU_UNREGULATED"
+              }
+            ]
+            """);
+    }
+
     /// <summary>A ComGate error inside a successful HTTP response.</summary>
     public static HttpResponseMessage Error(int code, string message)
     {

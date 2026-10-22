@@ -71,6 +71,19 @@ IReadOnlyList<PaymentMethodDetails> methods = await comgate.GetPaymentMethodsAsy
 string appleFile = await comgate.GetApplePayDomainAssociationAsync(Currency.CZK, cancellationToken);
 ```
 
+Reconcile payouts from the Transfers of a day:
+
+```csharp
+foreach (Transfer transfer in await comgate.GetTransferListAsync(new DateOnly(2026, 10, 21), cancellationToken))
+{
+    foreach (TransferPayment row in await comgate.GetTransferDetailAsync(transfer.TransferId, cancellationToken))
+    {
+        // row.RefId, row.TransId, row.Amount, row.TransferredAmount, row.Fee (major units; fees can be negative),
+        // row.CreatedAt and row.PaidAt (with the Europe/Prague offset).
+    }
+}
+```
+
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.
 
 ### Several merchant accounts
