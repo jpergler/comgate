@@ -49,6 +49,14 @@ if (status.Status == PaymentStatus.Paid)
 {
     // Fulfil the order. status.Amount and status.Fee are in major units (Fee is null when ComGate reports "unknown").
 }
+
+// List the methods to render your own picker; pass method.Id as CreatePaymentRequest.Method.
+IReadOnlyList<PaymentMethodDetails> methods = await comgate.GetPaymentMethodsAsync(
+    new GetPaymentMethodsRequest { Currency = Currency.CZK, Language = Language.English, Amount = 199.90m },
+    cancellationToken);
+
+// Serve this at /.well-known/apple-developer-merchantid-domain-association.
+string appleFile = await comgate.GetApplePayDomainAssociationAsync(Currency.CZK, cancellationToken);
 ```
 
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.

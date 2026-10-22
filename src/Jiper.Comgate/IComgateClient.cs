@@ -36,4 +36,28 @@ public interface IComgateClient
     /// or returned a status this library can't read.
     /// </exception>
     Task<PaymentStatusResult> GetPaymentStatusAsync(string transId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lists the Payment methods the e-shop can offer (GET <c>/v2.0/method.json</c>), e.g. to render a method picker.
+    /// </summary>
+    /// <param name="request">The filters; use <c>new GetPaymentMethodsRequest()</c> to list every enabled method.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The methods that match the filters, in ComGate's order.</returns>
+    /// <exception cref="ArgumentException">
+    /// The request contains a value that can't be sent, such as an Amount with more than two decimal places
+    /// or an expiration that isn't a whole number of minutes. Nothing was sent.
+    /// </exception>
+    /// <exception cref="ComgateException">ComGate rejected the request or answered with an error.</exception>
+    Task<IReadOnlyList<PaymentMethodDetails>> GetPaymentMethodsAsync(
+        GetPaymentMethodsRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the content of the Apple Pay domain association file (GET <c>/v2.0/appleDomainAssociation.json</c>),
+    /// to serve at <c>/.well-known/apple-developer-merchantid-domain-association</c> on the e-shop's domain.
+    /// </summary>
+    /// <param name="currency">The currency that selects the file (<c>currency</c>); ComGate picks one when omitted.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The file content, to serve as is.</returns>
+    /// <exception cref="ComgateException">ComGate rejected the request or answered with an error.</exception>
+    Task<string> GetApplePayDomainAssociationAsync(Currency? currency = null, CancellationToken cancellationToken = default);
 }

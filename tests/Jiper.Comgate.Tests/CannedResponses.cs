@@ -56,6 +56,31 @@ internal static class CannedResponses
             """);
     }
 
+    /// <summary>GET /v2.0/method.json, response 200 (no code/message envelope).</summary>
+    public static HttpResponseMessage PaymentMethods()
+    {
+        return Json(HttpStatusCode.OK, """
+            {"methods":[
+              {"id":"BANK_CZ_CS_P","group":"BANK","groupLabel":"Bankovní převod","name":"Česká spořitelna","name_short":"ČS",
+               "description":"On-line platba přes Českou spořitelnu","logo":"https://payments.comgate.cz/assets/images/logos/BANK_CZ_CS_P.png",
+               "logo_120c":"https://payments.comgate.cz/assets/images/logos/120c/BANK_CZ_CS_P.png",
+               "logo_240":"https://payments.comgate.cz/assets/images/logos/240/BANK_CZ_CS_P.png",
+               "logo_240c":"https://payments.comgate.cz/assets/images/logos/240c/BANK_CZ_CS_P.png",
+               "logo_150s":"https://payments.comgate.cz/assets/images/logos/150s/BANK_CZ_CS_P.png",
+               "logo_100s":"https://payments.comgate.cz/assets/images/logos/100s/BANK_CZ_CS_P.png"},
+              {"id":"CARD_CZ_COMGATE","group":"CARD","name":"Platební karta","logo":""}
+            ]}
+            """);
+    }
+
+    public const string AppleDomainAssociation = "APPLE_DOMAIN_ASSOCIATION_FILE_CONTENT_PLACEHOLDER";
+
+    /// <summary>GET /v2.0/appleDomainAssociation.json, response 200 (no code/message envelope).</summary>
+    public static HttpResponseMessage ApplePayDomainAssociation()
+    {
+        return Json(HttpStatusCode.OK, $$"""{"fileContent":"{{AppleDomainAssociation}}"}""");
+    }
+
     /// <summary>A ComGate error inside a successful HTTP response.</summary>
     public static HttpResponseMessage Error(int code, string message)
     {
