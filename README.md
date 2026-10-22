@@ -84,6 +84,15 @@ foreach (Transfer transfer in await comgate.GetTransferListAsync(new DateOnly(20
 }
 ```
 
+Transfer statements and daily archives download as a `ComgateFile` (file name and content bytes):
+
+```csharp
+ComgateFile? csv = await comgate.GetSingleTransferCsvAsync(transferId, cancellationToken);
+ComgateFile? abo = await comgate.GetSingleTransferAboAsync(transferId, AboVersion.V2, AboEncoding.Windows1250, cancellationToken);
+ComgateFile? dailyZip = await comgate.DownloadDailyCsvAsync(new DateOnly(2026, 10, 21), cancellationToken);
+// null when ComGate answers 204 No Content.
+```
+
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.
 
 ### Several merchant accounts
