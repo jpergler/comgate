@@ -35,4 +35,29 @@ public sealed class PaymentIntegrationTests
         Assert.Equal(Currency.CZK, status.Currency);
         Assert.Equal(refId, status.RefId);
     }
+
+    [Fact]
+    public async Task CancelledPaymentIsCancelled()
+    {
+        using IntegrationTestHost host = IntegrationTestHost.CreateOrSkip();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        CreatePaymentResult created = await host.Client.CreatePaymentAsync(
+            new CreatePaymentRequest
+            {
+                Amount = 10.50m,
+                Currency = Currency.CZK,
+                Label = "Integration test",
+                RefId = $"it-{Guid.NewGuid():N}",
+                Method = PaymentMethod.All,
+                Email = "integration-test@example.com",
+            },
+            cancellationToken);
+
+        await host.Client.CancelPaymentAsync(created.TransId, cancellationToken);
+
+        PaymentStatusResult status = await host.Client.GetPaymentStatusAsync(created.TransId, cancellationToken);
+
+        Assert.Equal(PaymentStatus.Cancelled, status.Status);
+    }
 }

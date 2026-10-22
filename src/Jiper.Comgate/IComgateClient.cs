@@ -6,8 +6,8 @@ namespace Jiper.Comgate;
 /// A client for the ComGate payment gateway REST API v2.0, with one method per API operation.
 /// </summary>
 /// <remarks>
-/// The client never retries a request. Payment creation has no idempotency key, so retrying it can
-/// create a second Payment.
+/// The client never retries a request. Payment creation and Refunds have no idempotency key, so retrying
+/// them can create a second Payment or refund twice.
 /// </remarks>
 public interface IComgateClient
 {
@@ -36,6 +36,49 @@ public interface IComgateClient
     /// or returned a status this library can't read.
     /// </exception>
     Task<PaymentStatusResult> GetPaymentStatusAsync(string transId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cancels a PENDING Payment (DELETE <c>/v2.0/payment/transId/{transId}.json</c>).
+    /// </summary>
+    /// <remarks>
+    /// A Payment that has already been paid can't be cancelled; refund it with <see cref="RefundAsync"/> instead.
+    /// </remarks>
+    /// <param name="transId">ComGate's identifier of the Payment, e.g. <c>AB12-CD34-EF56</c>.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="ArgumentException"><paramref name="transId"/> is null, empty or white space. Nothing was sent.</exception>
+    /// <exception cref="ComgateException">
+    /// ComGate rejected the request (for example, the Payment doesn't exist or isn't PENDING) or answered with an error.
+    /// </exception>
+    Task CancelPaymentAsync(string transId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Refunds a paid Payment in full or in part (POST <c>/v2.0/refund.json</c>) in the Test mode set in <see cref="ComgateOptions"/>.
+    /// </summary>
+    /// <param name="request">The Payment and the Amount to refund.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="ArgumentException">
+    /// The request has no <c>transId</c> or an Amount that can't be sent, such as one with more than two decimal places.
+    /// Nothing was sent.
+    /// </exception>
+    /// <exception cref="ComgateException">
+    /// ComGate rejected the request (for example, the Payment is cancelled or the Amount is higher than allowed)
+    /// or answered with an error.
+    /// </exception>
+    Task RefundAsync(RefundRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Refunds a paid terminal (POS) Payment in full or in part (POST <c>/v2.0/refundPos.json</c>).
+    /// </summary>
+    /// <param name="request">The terminal Payment and the Amount to refund.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="ArgumentException">
+    /// The request has no variable symbol or an Amount that can't be sent, such as one with more than two decimal places.
+    /// Nothing was sent.
+    /// </exception>
+    /// <exception cref="ComgateException">
+    /// ComGate rejected the request (for example, the Amount is higher than allowed) or answered with an error.
+    /// </exception>
+    Task RefundPosAsync(PosRefundRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Lists the Payment methods the e-shop can offer (GET <c>/v2.0/method.json</c>), e.g. to render a method picker.

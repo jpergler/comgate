@@ -9,4 +9,6 @@ namespace Jiper.Comgate.Serialization;
 [JsonSerializable(typeof(CreatePaymentResponse))]
 [JsonSerializable(typeof(PaymentMethodsResponse))]
 [JsonSerializable(typeof(PaymentStatusResponse))]
+[JsonSerializable(typeof(PosRefundBody))]
+[JsonSerializable(typeof(RefundBody))]
 internal sealed partial class ComgateJsonContext : JsonSerializerContext;
