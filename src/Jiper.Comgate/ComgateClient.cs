@@ -271,6 +271,133 @@ public sealed class ComgateClient : IComgateClient
 
     private string TestQuery => _testMode ? "?test=true" : "?test=false";
 
+    /// <inheritdoc/>
+    public async Task<ComgateFile?> GetSingleTransferCsvAsync(long transferId, CancellationToken cancellationToken = default)
+    {
+        SingleTransferFileResponse? response = await TrySendAsync(
+                string.Create(CultureInfo.InvariantCulture, $"v2.0/csvSingleTransfer/transferId/{transferId}.json"),
+                TestQuery,
+                ComgateJsonContext.Default.SingleTransferFileResponse,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return response is null ? null : ToFile(response, response.Csv, "csv");
+    }
+
+    /// <inheritdoc/>
+    public async Task<ComgateFile?> GetSingleTransferAboAsync(
+        long transferId,
+        AboVersion? version = null,
+        AboEncoding? encoding = null,
+        CancellationToken cancellationToken = default)
+    {
+        SingleTransferFileResponse? response = await TrySendAsync(
+                string.Create(CultureInfo.InvariantCulture, $"v2.0/aboSingleTransfer/transferId/{transferId}.json"),
+                AboQuery(version, encoding),
+                ComgateJsonContext.Default.SingleTransferFileResponse,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return response is null ? null : ToFile(response, response.Abo, "abo");
+    }
+
+    /// <inheritdoc/>
+    public Task<ComgateFile?> DownloadDailyCsvAsync(DateOnly day, CancellationToken cancellationToken = default)
+    {
+        return DownloadDailyAsync("csv", day, TestQuery, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task<ComgateFile?> DownloadDailyAboAsync(
+        DateOnly day,
+        AboVersion? version = null,
+        AboEncoding? encoding = null,
+        CancellationToken cancellationToken = default)
+    {
+        return DownloadDailyAsync("abo", day, AboQuery(version, encoding), cancellationToken);
+    }
+
+    private async Task<ComgateFile?> DownloadDailyAsync(string format, DateOnly day, string query, CancellationToken cancellationToken)
+    {
+        string dayText = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        string path = $"v2.0/{format}Download/date/{dayText}";
+
+        using HttpResponseMessage response = await SendForResponseAsync(
+                HttpMethod.Get, path, query, content: null, ["application/zip", "application/json"], cancellationToken)
+            .ConfigureAwait(false);
+        byte[] content = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.NoContent || content.Length == 0)
+        {
+            return null;
+        }
+
+        if (IsJson(response.Content.Headers.ContentType, content))
+        {
+            ComgateResponse? envelope = TryDeserialize(Encoding.UTF8.GetString(content), ComgateJsonContext.Default.ComgateResponse);
+            if (envelope?.Code is not (0 or null))
+            {
+                throw CreateException($"ComGate rejected GET /{path}", envelope, response.StatusCode);
+            }
+
+            throw new ComgateException($"ComGate answered GET /{path} with JSON instead of a ZIP archive.")
+            {
+                RawCode = envelope?.Code,
+                ComgateMessage = Redact(envelope?.Message),
+                StatusCode = response.StatusCode,
+            };
+        }
+
+        ContentDispositionHeaderValue? disposition = response.Content.Headers.ContentDisposition;
+        string fileName = SafeFileName(disposition?.FileNameStar ?? disposition?.FileName) ?? $"{format}-{dayText}.zip";
+        return new ComgateFile(fileName, content);
+    }
+
+    private ComgateFile ToFile(SingleTransferFileResponse response, string? base64, string field)
+    {
+        string? fileName = SafeFileName(response.FileName);
+        if (fileName is null || base64 is null)
+        {
+            throw new ComgateException($"ComGate returned a Transfer statement without nazev or {field}.")
+            {
+                RawCode = response.Code,
+                ComgateMessage = Redact(response.Message),
+            };
+        }
+
+        try
+        {
+            return new ComgateFile(fileName, Convert.FromBase64String(base64));
+        }
+        catch (FormatException exception)
+        {
+            throw new ComgateException($"ComGate returned a Transfer statement whose {field} isn't valid base64.", exception)
+            {
+                RawCode = response.Code,
+                ComgateMessage = Redact(response.Message),
+            };
+        }
+    }
+
+    /// <summary>
+    /// Builds the query string of an ABO operation: the version and encoding when set, and always Test mode.
+    /// </summary>
+    private string AboQuery(AboVersion? version, AboEncoding? encoding)
+    {
+        StringBuilder query = new("?");
+        if (version is { } aboVersion)
+        {
+            query.Append("type=").Append(ComgateEnumConverter<AboVersion>.ToWireValue(aboVersion)).Append('&');
+        }
+
+        if (encoding is { } aboEncoding)
+        {
+            query.Append("encoding=").Append(ComgateEnumConverter<AboEncoding>.ToWireValue(aboEncoding)).Append('&');
+        }
+
+        return query.Append(TestQuery.AsSpan(1)).ToString();
+    }
+
     /// <summary>
     /// Sends a request to <c>/v2.0/preauth/transId/{transId}.json</c>, whose response carries only the
     /// <c>code</c> / <c>message</c> envelope. A 204 No Content, which the YAML documents next to 200, counts as success.
@@ -354,6 +481,33 @@ public sealed class ComgateClient : IComgateClient
         return Deserialize(json, responseType, method, path, statusCode);
     }
 
+    /// <summary>
+    /// Sends a GET whose response carries the <c>code</c> / <c>message</c> envelope, or returns <see langword="null"/>
+    /// when ComGate answers 204 No Content.
+    /// </summary>
+    private async Task<TResponse?> TrySendAsync<TResponse>(
+        string path,
+        string query,
+        JsonTypeInfo<TResponse> responseType,
+        CancellationToken cancellationToken)
+        where TResponse : ComgateResponse
+    {
+        HttpMethod method = HttpMethod.Get;
+        (string json, HttpStatusCode statusCode) = await SendCoreAsync(method, path, query, null, cancellationToken).ConfigureAwait(false);
+        if (statusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
+        TResponse result = Deserialize(json, responseType, method, path, statusCode);
+        if (result.Code is not 0)
+        {
+            throw CreateException($"ComGate rejected {method} /{path}", result, statusCode);
+        }
+
+        return result;
+    }
+
     private async Task<(string Json, HttpStatusCode StatusCode)> SendCoreAsync(
         HttpMethod method,
         string path,
@@ -361,16 +515,41 @@ public sealed class ComgateClient : IComgateClient
         HttpContent? content,
         CancellationToken cancellationToken)
     {
+        using HttpResponseMessage response = await SendForResponseAsync(method, path, query, content, ["application/json"], cancellationToken)
+            .ConfigureAwait(false);
+        string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return (json, response.StatusCode);
+    }
+
+    /// <summary>
+    /// Sends an authenticated request and returns the response, or throws when its HTTP status isn't a success.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendForResponseAsync(
+        HttpMethod method,
+        string path,
+        string query,
+        HttpContent? content,
+        string[] accept,
+        CancellationToken cancellationToken)
+    {
         using HttpRequestMessage request = new(method, new Uri(BaseAddress, path + query));
         request.Headers.Authorization = _authorization;
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        foreach (string mediaType in accept)
+        {
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(mediaType));
+        }
+
         request.Content = content;
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
+        HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
         {
+            return response;
+        }
+
+        using (response)
+        {
+            string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             ComgateResponse? envelope = TryDeserialize(json, ComgateJsonContext.Default.ComgateResponse);
             throw CreateException(
                 string.Create(
@@ -379,8 +558,6 @@ public sealed class ComgateClient : IComgateClient
                 envelope,
                 response.StatusCode);
         }
-
-        return (json, response.StatusCode);
     }
 
     private static T Deserialize<T>(string json, JsonTypeInfo<T> typeInfo, HttpMethod method, string path, HttpStatusCode statusCode)
@@ -438,5 +615,38 @@ public sealed class ComgateClient : IComgateClient
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Returns the file name without any directory part, or <see langword="null"/> when nothing usable is left.
+    /// </summary>
+    private static string? SafeFileName(string? fileName)
+    {
+        string? name = fileName?.Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        name = name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
+        return string.IsNullOrWhiteSpace(name) || name is "." or ".." ? null : name;
+    }
+
+    private static bool IsJson(MediaTypeHeaderValue? contentType, byte[] content)
+    {
+        if (contentType?.MediaType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return true;
+        }
+
+        foreach (byte b in content)
+        {
+            if (b is not ((byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
+            {
+                return b == (byte)'{';
+            }
+        }
+
+        return false;
     }
 }

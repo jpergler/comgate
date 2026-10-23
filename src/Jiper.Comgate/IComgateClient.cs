@@ -155,4 +155,76 @@ public interface IComgateClient
     /// ComGate rejected the request, answered with an error, or returned a row this library can't read.
     /// </exception>
     Task<IReadOnlyList<TransferPayment>> GetTransferDetailAsync(long transferId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads one Transfer's statement as CSV (GET <c>/v2.0/csvSingleTransfer/transferId/{transferId}.json</c>).
+    /// </summary>
+    /// <remarks>
+    /// ComGate generates statements only for paid and transferred production Payments. In Test mode it returns a sample file.
+    /// The operation only reads data, so it is safe to retry.
+    /// </remarks>
+    /// <param name="transferId">ComGate's identifier of the Transfer, from the Transfer list.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The CSV file with the name ComGate gave it (<c>nazev</c>), or <see langword="null"/> when ComGate answers with no content.</returns>
+    /// <exception cref="ComgateException">ComGate rejected the request, answered with an error, or returned a file this library can't read.</exception>
+    Task<ComgateFile?> GetSingleTransferCsvAsync(long transferId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads one Transfer's statement as ABO (GPC) (GET <c>/v2.0/aboSingleTransfer/transferId/{transferId}.json</c>).
+    /// </summary>
+    /// <remarks>
+    /// ComGate generates statements only for paid and transferred production Payments. In Test mode it returns a sample file.
+    /// The operation only reads data, so it is safe to retry.
+    /// </remarks>
+    /// <param name="transferId">ComGate's identifier of the Transfer, from the Transfer list.</param>
+    /// <param name="version">The ABO layout (<c>type</c>), or <see langword="null"/> for ComGate's default, <see cref="AboVersion.V1"/>.</param>
+    /// <param name="encoding">The character encoding (<c>encoding</c>), or <see langword="null"/> for ComGate's default, <see cref="AboEncoding.Utf8"/>.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The ABO file with the name ComGate gave it (<c>nazev</c>), or <see langword="null"/> when ComGate answers with no content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> or <paramref name="encoding"/> isn't a defined value. Nothing was sent.</exception>
+    /// <exception cref="ComgateException">ComGate rejected the request, answered with an error, or returned a file this library can't read.</exception>
+    Task<ComgateFile?> GetSingleTransferAboAsync(
+        long transferId,
+        AboVersion? version = null,
+        AboEncoding? encoding = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads the ZIP archive of the CSV statements of all Transfers made on one day (GET <c>/v2.0/csvDownload/date/{date}</c>).
+    /// </summary>
+    /// <remarks>
+    /// ComGate generates statements only for paid and transferred production Payments. In Test mode it returns a sample archive.
+    /// The operation only reads data, so it is safe to retry.
+    /// </remarks>
+    /// <param name="day">The day of the Transfers, in the Europe/Prague time zone.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>
+    /// The ZIP archive as ComGate sent it, named from the <c>Content-Disposition</c> header or <c>csv-{yyyy-MM-dd}.zip</c>,
+    /// or <see langword="null"/> when ComGate answers with no content.
+    /// </returns>
+    /// <exception cref="ComgateException">ComGate rejected the request or answered with an error.</exception>
+    Task<ComgateFile?> DownloadDailyCsvAsync(DateOnly day, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads the ZIP archive of the ABO (GPC) statements of all Transfers made on one day (GET <c>/v2.0/aboDownload/date/{date}</c>).
+    /// </summary>
+    /// <remarks>
+    /// ComGate generates statements only for paid and transferred production Payments. In Test mode it returns a sample archive.
+    /// The operation only reads data, so it is safe to retry.
+    /// </remarks>
+    /// <param name="day">The day of the Transfers, in the Europe/Prague time zone.</param>
+    /// <param name="version">The ABO layout (<c>type</c>), or <see langword="null"/> for ComGate's default, <see cref="AboVersion.V1"/>.</param>
+    /// <param name="encoding">The character encoding (<c>encoding</c>), or <see langword="null"/> for ComGate's default, <see cref="AboEncoding.Utf8"/>.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>
+    /// The ZIP archive as ComGate sent it, named from the <c>Content-Disposition</c> header or <c>abo-{yyyy-MM-dd}.zip</c>,
+    /// or <see langword="null"/> when ComGate answers with no content.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> or <paramref name="encoding"/> isn't a defined value. Nothing was sent.</exception>
+    /// <exception cref="ComgateException">ComGate rejected the request or answered with an error.</exception>
+    Task<ComgateFile?> DownloadDailyAboAsync(
+        DateOnly day,
+        AboVersion? version = null,
+        AboEncoding? encoding = null,
+        CancellationToken cancellationToken = default);
 }
