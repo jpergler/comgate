@@ -131,7 +131,26 @@ A non-zero ComGate result code or a non-success HTTP status throws `ComgateExcep
 
 ### Notifications
 
-ComGate sends a Notification to your Webhook when a Payment's status changes: JSON for v2.0 Payments, form-urlencoded for v1.0-style ones. Parse the raw body and verify the echoed secret (compared in constant time) against the account's options:
+ComGate sends a Notification to your Webhook when a Payment's status changes: JSON for v2.0 Payments, form-urlencoded for v1.0-style ones. In ASP.NET Core, map the Webhook with `Jiper.Comgate.AspNetCore`:
+
+```csharp
+app.MapComgateWebhook("/comgate/notification", async (notification, comgate, cancellationToken) =>
+{
+    // A Notification is only a hint, never proof of payment: re-check the status and act on that.
+    PaymentStatusResult status = await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
+});
+
+// A keyed account: verifies against its secret, and IComgateClient is that account's client.
+app.MapComgateWebhook("/comgate/sk/notification", "sk", async (notification, comgate, cancellationToken) => { /* ... */ });
+
+// Other services come from DI; give the parameter types (up to two services after the Notification).
+app.MapComgateWebhook("/comgate/notification", async (ComgateNotification notification, IComgateClient comgate,
+    OrderService orders, CancellationToken cancellationToken) => { /* ... */ });
+```
+
+The Webhook answers a POST: `400` for a malformed body, `401` for a wrong secret (the handler isn't invoked for either), and `200` once the handler completes. An exception from the handler propagates, so ComGate retries. It binds nothing by reflection, so it is trimming- and native AOT-safe.
+
+Elsewhere, parse the raw body and verify the echoed secret (compared in constant time) against the account's options:
 
 ```csharp
 ComgateNotification notification = ComgateNotification.Parse(rawBody, contentType); // FormatException if malformed
