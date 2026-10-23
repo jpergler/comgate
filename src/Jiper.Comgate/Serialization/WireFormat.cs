@@ -48,10 +48,66 @@ internal static class WireFormat
     }
 
     /// <summary>
+    /// Converts a boolean to the lower-case <c>true</c> / <c>false</c> ComGate expects in query strings.
+    /// </summary>
+    public static string ToBoolean(bool value)
+    {
+        return value ? "true" : "false";
+    }
+
+    /// <summary>
+    /// Converts a URL ComGate sent to a <see cref="Uri"/>, or <see langword="null"/> when it is missing or not an absolute URL.
+    /// </summary>
+    public static Uri? ToUri(string? value)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ? uri : null;
+    }
+
+    /// <summary>
+    /// Converts IP ranges to ComGate's brace-wrapped list, e.g. <c>{1.1.1.1/32,2.2.2.0/24}</c>.
+    /// </summary>
+    public static string ToIpAddressList(IReadOnlyList<string> addresses, string paramName)
+    {
+        foreach (string address in addresses)
+        {
+            if (string.IsNullOrWhiteSpace(address) || address.AsSpan().IndexOfAny(",{}") >= 0)
+            {
+                throw new ArgumentException(
+                    $"The allowed IP address '{address}' is empty or contains ',', '{{' or '}}'.", paramName);
+            }
+        }
+
+        return $"{{{string.Join(',', addresses)}}}";
+    }
+
+    /// <summary>
+    /// Reads ComGate's brace-wrapped list of IP ranges, e.g. <c>{1.1.1.1/32,2.2.2.0/24}</c>. An empty string reads
+    /// as <see langword="null"/>, <c>{}</c> as an empty list.
+    /// </summary>
+    public static IReadOnlyList<string>? FromIpAddressList(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return value.Trim().TrimStart('{').TrimEnd('}')
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    /// <summary>
     /// Returns the value of an extensible struct, throwing if it is the uninitialized default.
     /// </summary>
     public static string RequireValue(string? value, string what, string paramName)
     {
         return value ?? throw new ArgumentException($"{what} is not set.", paramName);
+    }
+
+    /// <summary>
+    /// Returns <see langword="null"/> for an optional value ComGate sent empty or as white space.
+    /// </summary>
+    public static string? NullIfEmpty(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 }

@@ -50,7 +50,51 @@ if (status.Status == PaymentStatus.Paid)
     // Fulfil the order. status.Amount and status.Fee are in major units (Fee is null when ComGate reports "unknown").
 }
 
-// Charge a Recurring payment based on a paid Payment created with InitRecurring = true. The payer does not take part.
+// Cancel a PENDING Payment, or refund a paid one in full or in part:
+await comgate.CancelPaymentAsync(payment.TransId, cancellationToken);
+await comgate.RefundAsync(new RefundRequest { TransId = payment.TransId, Amount = 50m }, cancellationToken);
+
+// Refund a terminal (POS) Payment by its variable symbol and date:
+await comgate.RefundPosAsync(new PosRefundRequest
+{
+    VariableSymbol = "7654321",
+    Amount = 50m,
+    Date = new DateOnly(2026, 10, 22),
+}, cancellationToken);
+
+// List the methods to render your own picker; pass method.Id as CreatePaymentRequest.Method.
+IReadOnlyList<PaymentMethodDetails> methods = await comgate.GetPaymentMethodsAsync(
+    new GetPaymentMethodsRequest { Currency = Currency.CZK, Language = Language.English, Amount = 199.90m },
+    cancellationToken);
+
+// Serve this at /.well-known/apple-developer-merchantid-domain-association.
+string appleFile = await comgate.GetApplePayDomainAssociationAsync(Currency.CZK, cancellationToken);
+```
+
+Reconcile payouts from the Transfers of a day:
+
+```csharp
+foreach (Transfer transfer in await comgate.GetTransferListAsync(new DateOnly(2026, 10, 21), cancellationToken))
+{
+    foreach (TransferPayment row in await comgate.GetTransferDetailAsync(transfer.TransferId, cancellationToken))
+    {
+        // row.RefId, row.TransId, row.Amount, row.TransferredAmount, row.Fee (major units; fees can be negative),
+        // row.CreatedAt and row.PaidAt (with the Europe/Prague offset).
+    }
+}
+```
+
+A Payment created with `Preauthorization = true` only reserves the money. Once its status is `Authorized`, capture it (in full, or a lower Amount) or release it:
+
+```csharp
+await comgate.CapturePreauthorizationAsync(transId, cancellationToken: cancellationToken);  // full Amount
+await comgate.CapturePreauthorizationAsync(transId, 150.00m, cancellationToken);           // part of it
+await comgate.ReleasePreauthorizationAsync(transId, cancellationToken);                    // return it to the payer
+```
+
+A paid Payment created with `InitRecurring = true` can be charged again without the payer taking part:
+
+```csharp
 ChargeRecurringResult charge = await comgate.ChargeRecurringAsync(new ChargeRecurringRequest
 {
     InitRecurringId = payment.TransId,
@@ -59,13 +103,57 @@ ChargeRecurringResult charge = await comgate.ChargeRecurringAsync(new ChargeRecu
     Label = "Subscription",
     RefId = "445567",
 }, cancellationToken);
+// charge.TransId identifies the new Payment.
+```
+
+Transfer statements and daily archives download as a `ComgateFile` (file name and content bytes):
+
+```csharp
+ComgateFile? csv = await comgate.GetSingleTransferCsvAsync(transferId, cancellationToken);
+ComgateFile? abo = await comgate.GetSingleTransferAboAsync(transferId, AboVersion.V2, AboEncoding.Windows1250, cancellationToken);
+ComgateFile? dailyZip = await comgate.DownloadDailyCsvAsync(new DateOnly(2026, 10, 21), cancellationToken);
+// null when ComGate answers 204 No Content.
+```
+
+Update the gateway configuration; only the values you set are sent:
+
+```csharp
+GatewayConfigurationResult config = await comgate.UpdateConfigurationAsync(new GatewayConfiguration
+{
+    Logo = new GatewayImage("image/png", await File.ReadAllBytesAsync("logo.png", cancellationToken)),
+    HeaderColor = "#F2C7AF",
+    NotificationUrl = new Uri("https://shop.example.com/comgate/notification"),
+    AllowedIpAddresses = ["203.0.113.10/32"],
+}, cancellationToken);
 ```
 
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.
 
+### Several merchant accounts
+
+Register each extra account under a key, with its own options (each is validated separately, so each needs its own `TestMode`), and inject it with `[FromKeyedServices]`. The unkeyed registration keeps working alongside:
+
+```csharp
+builder.Services.AddComgate(builder.Configuration.GetSection("Comgate"));
+builder.Services.AddComgate("sk", builder.Configuration.GetSection("ComgateSk"));
+
+public sealed class SlovakCheckout([FromKeyedServices("sk")] IComgateClient comgate) { /* ... */ }
+```
+
+Each key gets its own named `HttpClient` from `IHttpClientFactory`; the returned builder configures only that account's handlers.
+
+### Without dependency injection
+
+For consoles and scripts, construct the client directly. It sends the same requests as the registered one:
+
+```csharp
+using HttpClient httpClient = new();
+ComgateClient comgate = new(httpClient, new ComgateOptions { Merchant = "123456", Secret = secret, TestMode = true });
+```
+
 ## Retries
 
-The client never retries requests. Payment creation has no idempotency key, so retrying a timed-out POST can create a second payment. If you add resilience to the `HttpClient`, retry GET operations only.
+The client never retries requests. Payment creation and refunds have no idempotency key, so retrying a timed-out POST can create a second payment or refund twice. If you add resilience to the `HttpClient`, retry GET operations only.
 
 ## Development
 
