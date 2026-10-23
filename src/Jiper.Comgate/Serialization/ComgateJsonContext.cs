@@ -8,6 +8,8 @@ namespace Jiper.Comgate.Serialization;
 [JsonSerializable(typeof(ComgateResponse))]
 [JsonSerializable(typeof(CreatePaymentBody))]
 [JsonSerializable(typeof(CreatePaymentResponse))]
+[JsonSerializable(typeof(GatewayConfigurationBody))]
+[JsonSerializable(typeof(GatewayConfigurationResponse))]
 [JsonSerializable(typeof(PaymentMethodsResponse))]
 [JsonSerializable(typeof(PaymentStatusResponse))]
 [JsonSerializable(typeof(PosRefundBody))]

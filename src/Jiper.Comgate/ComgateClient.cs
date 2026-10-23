@@ -317,6 +317,30 @@ public sealed class ComgateClient : IComgateClient
         return DownloadDailyAsync("abo", day, AboQuery(version, encoding), cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public async Task<GatewayConfigurationResult> UpdateConfigurationAsync(GatewayConfiguration configuration, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        GatewayConfigurationBody body = GatewayConfigurationBody.From(configuration, nameof(configuration));
+
+        GatewayConfigurationResponse response = await SendAsync(
+                HttpMethod.Post,
+                "v2.0/config.json",
+                query: "",
+                JsonContent.Create(body, ComgateJsonContext.Default.GatewayConfigurationBody),
+                ComgateJsonContext.Default.GatewayConfigurationResponse,
+                hasEnvelope: true,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return response.ToResult()
+            ?? throw new ComgateException("ComGate returned a gateway configuration with a logo or background that isn't a base64 data URI.")
+            {
+                RawCode = response.Code,
+                ComgateMessage = Redact(response.Message),
+            };
+    }
+
     private async Task<ComgateFile?> DownloadDailyAsync(string format, DateOnly day, string query, CancellationToken cancellationToken)
     {
         string dayText = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

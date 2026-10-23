@@ -227,4 +227,19 @@ public interface IComgateClient
         AboVersion? version = null,
         AboEncoding? encoding = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates the e-shop's gateway configuration (POST <c>/v2.0/config.json</c>).
+    /// </summary>
+    /// <remarks>
+    /// Sending the same values again has the same effect, so it is safe to retry.
+    /// </remarks>
+    /// <param name="configuration">The values to change. Only the values that are set are sent; ComGate keeps the others.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The configuration ComGate holds after the update.</returns>
+    /// <exception cref="ArgumentException">
+    /// An allowed IP address is empty or contains a character that can't be sent in ComGate's list format. Nothing was sent.
+    /// </exception>
+    /// <exception cref="ComgateException">ComGate rejected the request, answered with an error, or returned a configuration this library can't read.</exception>
+    Task<GatewayConfigurationResult> UpdateConfigurationAsync(GatewayConfiguration configuration, CancellationToken cancellationToken = default);
 }
