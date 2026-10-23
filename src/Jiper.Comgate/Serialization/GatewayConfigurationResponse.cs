@@ -32,19 +32,19 @@ internal sealed class GatewayConfigurationResponse : ComgateResponse
 
         return new GatewayConfigurationResult
         {
-            Merchant = NullIfEmpty(Merchant),
-            Secret = NullIfEmpty(Secret),
+            Merchant = WireFormat.NullIfEmpty(Merchant),
+            Secret = WireFormat.NullIfEmpty(Secret),
             Configuration = new GatewayConfiguration
             {
                 Logo = logo,
                 Background = background,
-                PageColor = NullIfEmpty(GatewayColorPage),
-                HeaderColor = NullIfEmpty(GatewayColorHeader),
-                Signature = NullIfEmpty(GatewaySignature),
-                PaidUrl = ReadUri(UrlPaid),
-                CancelledUrl = ReadUri(UrlCancelled),
-                PendingUrl = ReadUri(UrlPending),
-                NotificationUrl = ReadUri(UrlPush),
+                PageColor = WireFormat.NullIfEmpty(GatewayColorPage),
+                HeaderColor = WireFormat.NullIfEmpty(GatewayColorHeader),
+                Signature = WireFormat.NullIfEmpty(GatewaySignature),
+                PaidUrl = WireFormat.ToUri(UrlPaid),
+                CancelledUrl = WireFormat.ToUri(UrlCancelled),
+                PendingUrl = WireFormat.ToUri(UrlPending),
+                NotificationUrl = WireFormat.ToUri(UrlPush),
                 AllowedIpAddresses = WireFormat.FromIpAddressList(IpAddresses),
                 IsActive = Active,
             },
@@ -54,16 +54,6 @@ internal sealed class GatewayConfigurationResponse : ComgateResponse
     private static bool TryReadImage(string? value, out GatewayImage? image)
     {
         image = null;
-        return NullIfEmpty(value) is not { } dataUri || GatewayImage.TryFromDataUri(dataUri, out image);
-    }
-
-    private static Uri? ReadUri(string? value)
-    {
-        return NullIfEmpty(value) is { } uri && Uri.TryCreate(uri, UriKind.RelativeOrAbsolute, out Uri? result) ? result : null;
-    }
-
-    private static string? NullIfEmpty(string? value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? null : value;
+        return WireFormat.NullIfEmpty(value) is not { } dataUri || GatewayImage.TryFromDataUri(dataUri, out image);
     }
 }
