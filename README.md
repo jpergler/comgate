@@ -92,6 +92,20 @@ await comgate.CapturePreauthorizationAsync(transId, 150.00m, cancellationToken);
 await comgate.ReleasePreauthorizationAsync(transId, cancellationToken);                    // return it to the payer
 ```
 
+A paid Payment created with `InitRecurring = true` can be charged again without the payer taking part:
+
+```csharp
+ChargeRecurringResult charge = await comgate.ChargeRecurringAsync(new ChargeRecurringRequest
+{
+    InitRecurringId = payment.TransId,
+    Amount = 199.90m,
+    Currency = Currency.CZK,
+    Label = "Subscription",
+    RefId = "445567",
+}, cancellationToken);
+// charge.TransId identifies the new Payment.
+```
+
 Transfer statements and daily archives download as a `ComgateFile` (file name and content bytes):
 
 ```csharp

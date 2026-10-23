@@ -10,12 +10,19 @@ namespace Jiper.Comgate.Tests;
 internal static class CannedResponses
 {
     public const string TransId = "AB12-CD34-EF56";
-    public const string Redirect = "https://payments.comgate.cz/client/instructions/index?id=AB12-CD34-EF56";
+    public const string RecurringTransId = "XY98-ZW76-VU54";
+    public const string Redirect ="https://payments.comgate.cz/client/instructions/index?id=AB12-CD34-EF56";
 
     /// <summary>POST /v2.0/payment.json, response 201.</summary>
     public static HttpResponseMessage CreatePaymentCreated()
     {
         return Json(HttpStatusCode.Created, $$"""{"code":0,"message":"OK","transId":"{{TransId}}","redirect":"{{Redirect}}"}""");
+    }
+
+    /// <summary>POST /v2.0/recurring.json, response 200.</summary>
+    public static HttpResponseMessage RecurringCharged()
+    {
+        return Json(HttpStatusCode.OK, $$"""{"code":0,"message":"OK","transId":"{{RecurringTransId}}"}""");
     }
 
     /// <summary>GET /v2.0/payment/transId/{transId}.json, response 200, with every documented field.</summary>

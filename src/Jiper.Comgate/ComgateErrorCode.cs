@@ -63,8 +63,14 @@ public enum ComgateErrorCode
     /// <summary>The method does not support Recurring payments (1317).</summary>
     MethodDoesNotSupportRecurring = 1317,
 
+    /// <summary>The Payment that initiated Recurring payments was not found (1318).</summary>
+    InitialPaymentNotFound = 1318,
+
     /// <summary>The Payment cannot be set up because of a problem on the bank's side (1319).</summary>
     BankProblem = 1319,
+
+    /// <summary>Invalid email for Recurring payments (1320).</summary>
+    InvalidEmailForRecurring = 1320,
 
     /// <summary>Unexpected result from the database (1399).</summary>
     UnexpectedDatabaseResult = 1399,
