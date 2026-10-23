@@ -13,4 +13,5 @@ namespace Jiper.Comgate.Serialization;
 [JsonSerializable(typeof(RefundBody))]
 [JsonSerializable(typeof(List<TransferResponse>))]
 [JsonSerializable(typeof(List<TransferPaymentResponse>))]
+[JsonSerializable(typeof(SingleTransferFileResponse))]
 internal sealed partial class ComgateJsonContext : JsonSerializerContext;

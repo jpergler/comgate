@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 
 namespace Jiper.Comgate.Tests;
@@ -140,6 +141,29 @@ internal static class CannedResponses
               }
             ]
             """);
+    }
+
+    /// <summary>The first bytes of a ZIP archive, as returned by the daily downloads.</summary>
+    public static readonly byte[] ZipBytes = [0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00];
+
+    /// <summary>GET /v2.0/csvSingleTransfer/transferId/{transferId}.json or aboSingleTransfer, response 200.</summary>
+    public static HttpResponseMessage SingleTransferFile(string field, string fileName, string content)
+    {
+        string base64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(content));
+        return Json(HttpStatusCode.OK, $$"""{"code":0,"message":"OK","nazev":"{{fileName}}","{{field}}":"{{base64}}"}""");
+    }
+
+    /// <summary>GET /v2.0/csvDownload/date/{date} or aboDownload, response 200.</summary>
+    public static HttpResponseMessage Zip(string? fileName = null)
+    {
+        ByteArrayContent content = new(ZipBytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+        if (fileName is not null)
+        {
+            content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileName = fileName };
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
 
     /// <summary>A ComGate error inside a successful HTTP response.</summary>
