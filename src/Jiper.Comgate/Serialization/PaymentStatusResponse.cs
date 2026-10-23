@@ -40,8 +40,8 @@ internal sealed class PaymentStatusResponse : ComgateResponse
             return null;
         }
 
-        string? appliedFeeType = NullIfEmpty(RawAppliedFeeType);
-        string? errorReason = NullIfEmpty(RawErrorReason);
+        string? appliedFeeType = WireFormat.NullIfEmpty(RawAppliedFeeType);
+        string? errorReason = WireFormat.NullIfEmpty(RawErrorReason);
         return new PaymentStatusResult
         {
             TransId = TransId,
@@ -51,28 +51,23 @@ internal sealed class PaymentStatusResponse : ComgateResponse
             Currency = currency,
             Label = Label,
             RefId = RefId,
-            PayerId = NullIfEmpty(PayerId),
-            Method = NullIfEmpty(Method) is { } method ? new PaymentMethod(method) : null,
-            Account = NullIfEmpty(Account),
-            Email = NullIfEmpty(Email),
-            Phone = NullIfEmpty(Phone),
-            ProductName = NullIfEmpty(Name),
-            PayerName = NullIfEmpty(PayerName),
-            PayerAccount = NullIfEmpty(PayerAcc),
+            PayerId = WireFormat.NullIfEmpty(PayerId),
+            Method = WireFormat.NullIfEmpty(Method) is { } method ? new PaymentMethod(method) : null,
+            Account = WireFormat.NullIfEmpty(Account),
+            Email = WireFormat.NullIfEmpty(Email),
+            Phone = WireFormat.NullIfEmpty(Phone),
+            ProductName = WireFormat.NullIfEmpty(Name),
+            PayerName = WireFormat.NullIfEmpty(PayerName),
+            PayerAccount = WireFormat.NullIfEmpty(PayerAcc),
             Fee = Fee,
-            VariableSymbol = NullIfEmpty(Vs),
-            CardExpiration = NullIfEmpty(CardValid),
-            CardNumber = NullIfEmpty(CardNumber),
+            VariableSymbol = WireFormat.NullIfEmpty(Vs),
+            CardExpiration = WireFormat.NullIfEmpty(CardValid),
+            CardNumber = WireFormat.NullIfEmpty(CardNumber),
             AppliedFee = AppliedFee,
             AppliedFeeType = appliedFeeType is null ? null : ComgateEnumConverter<AppliedFeeType>.FromWireValue(appliedFeeType),
             RawAppliedFeeType = appliedFeeType,
             ErrorReason = errorReason is null ? null : ComgateEnumConverter<PaymentErrorReason>.FromWireValue(errorReason),
             RawErrorReason = errorReason,
         };
-    }
-
-    private static string? NullIfEmpty(string? value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 }

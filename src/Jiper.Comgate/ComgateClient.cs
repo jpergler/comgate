@@ -210,6 +210,42 @@ public sealed class ComgateClient : IComgateClient
             : response.FileContent;
     }
 
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<Transfer>> GetTransferListAsync(DateOnly transferDate, CancellationToken cancellationToken = default)
+    {
+        List<TransferResponse> response = await SendForArrayAsync(
+                $"v2.0/transferList/date/{transferDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.json",
+                TestQuery,
+                ComgateJsonContext.Default.ListTransferResponse,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return response
+            .Select(item => item?.ToTransfer()
+                ?? throw new ComgateException("ComGate returned a Transfer without transferId or transferDate."))
+            .ToList();
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<TransferPayment>> GetTransferDetailAsync(long transferId, CancellationToken cancellationToken = default)
+    {
+        List<TransferPaymentResponse> response = await SendForArrayAsync(
+                string.Create(CultureInfo.InvariantCulture, $"v2.0/singleTransfer/transferId/{transferId}.json"),
+                TestQuery,
+                ComgateJsonContext.Default.ListTransferPaymentResponse,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return response
+            .Select(item => item?.ToPayment()
+                ?? throw new ComgateException(
+                    "ComGate returned a Transfer row without one of typ, Merchant, Datum založení, Datum převodu, "
+                    + "ID Comgate, Měna, Potvrzená částka or Převedená částka."))
+            .ToList();
+    }
+
+    private string TestQuery => _testMode ? "?test=true" : "?test=false";
+
     /// <param name="method">The HTTP method.</param>
     /// <param name="path">The path relative to the base address. Error messages quote it, so it carries no data.</param>
     /// <param name="query">The query string including its leading <c>?</c>, or an empty string.</param>
@@ -230,6 +266,51 @@ public sealed class ComgateClient : IComgateClient
         CancellationToken cancellationToken)
         where TResponse : ComgateResponse
     {
+        (string json, HttpStatusCode statusCode) = await SendCoreAsync(method, path, query, content, cancellationToken).ConfigureAwait(false);
+        TResponse result = Deserialize(json, responseType, method, path, statusCode);
+
+        if (hasEnvelope ? result.Code is not 0 : result.Code is not (null or 0))
+        {
+            throw CreateException($"ComGate rejected {method} /{path}", result, statusCode);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Sends a GET whose successful response is a bare JSON array rather than the <c>code</c> / <c>message</c> envelope.
+    /// An empty body (HTTP 204) reads as an empty list; an envelope instead of the array is treated as an error.
+    /// </summary>
+    private async Task<List<TItem>> SendForArrayAsync<TItem>(
+        string path,
+        string query,
+        JsonTypeInfo<List<TItem>> responseType,
+        CancellationToken cancellationToken)
+    {
+        HttpMethod method = HttpMethod.Get;
+        (string json, HttpStatusCode statusCode) = await SendCoreAsync(method, path, query, null, cancellationToken).ConfigureAwait(false);
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        if (json.AsSpan().TrimStart().StartsWith("{"))
+        {
+            ComgateResponse envelope = Deserialize(json, ComgateJsonContext.Default.ComgateResponse, method, path, statusCode);
+            throw CreateException($"ComGate rejected {method} /{path}", envelope, statusCode);
+        }
+
+        return Deserialize(json, responseType, method, path, statusCode);
+    }
+
+    private async Task<(string Json, HttpStatusCode StatusCode)> SendCoreAsync(
+        HttpMethod method,
+        string path,
+        string query,
+        HttpContent? content,
+        CancellationToken cancellationToken)
+    {
         using HttpRequestMessage request = new(method, new Uri(BaseAddress, path + query));
         request.Headers.Authorization = _authorization;
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -249,26 +330,23 @@ public sealed class ComgateClient : IComgateClient
                 response.StatusCode);
         }
 
-        TResponse result;
+        return (json, response.StatusCode);
+    }
+
+    private static T Deserialize<T>(string json, JsonTypeInfo<T> typeInfo, HttpMethod method, string path, HttpStatusCode statusCode)
+    {
         try
         {
-            result = JsonSerializer.Deserialize(json, responseType)
+            return JsonSerializer.Deserialize(json, typeInfo)
                 ?? throw new JsonException("The response body is null.");
         }
         catch (JsonException exception)
         {
             throw new ComgateException($"ComGate answered {method} /{path} with a response that could not be read.", exception)
             {
-                StatusCode = response.StatusCode,
+                StatusCode = statusCode,
             };
         }
-
-        if (hasEnvelope ? result.Code is not 0 : result.Code is not (null or 0))
-        {
-            throw CreateException($"ComGate rejected {method} /{path}", result, response.StatusCode);
-        }
-
-        return result;
     }
 
     private ComgateException CreateException(string prefix, ComgateResponse? envelope, HttpStatusCode statusCode)
