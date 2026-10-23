@@ -65,6 +65,14 @@ internal sealed class ComgateEnumConverter<[DynamicallyAccessedMembers(Dynamical
         return UnknownMember ?? throw new JsonException($"'{value}' is not a known {typeof(TEnum).Name} value.");
     }
 
+    /// <summary>
+    /// Returns the member for a wire value, without falling back to the <c>Unknown</c> member.
+    /// </summary>
+    public static bool TryFromWireValue(string value, out TEnum member)
+    {
+        return FromWire.TryGetValue(value, out member);
+    }
+
     public static string ToWireValue(TEnum value)
     {
         return ToWire.TryGetValue(value, out string? wire)

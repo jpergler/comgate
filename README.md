@@ -129,6 +129,23 @@ GatewayConfigurationResult config = await comgate.UpdateConfigurationAsync(new G
 
 A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.
 
+### Notifications
+
+ComGate sends a Notification to your Webhook when a Payment's status changes: JSON for v2.0 Payments, form-urlencoded for v1.0-style ones. Parse the raw body and verify the echoed secret (compared in constant time) against the account's options:
+
+```csharp
+ComgateNotification notification = ComgateNotification.Parse(rawBody, contentType); // FormatException if malformed
+if (!notification.VerifySecret(options))  // IOptions<ComgateOptions>.Value, or IOptionsMonitor<ComgateOptions>.Get("sk")
+{
+    return 401;
+}
+
+// A Notification is only a hint, never proof of payment: re-check the status and act on that.
+PaymentStatusResult status = await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
+```
+
+Answer 2xx only after your handler succeeds; ComGate retries otherwise, so handle each `TransId` idempotently. An unknown status parses as `Status = null` with the original in `RawStatus`. The secret is never exposed by the model or its `ToString()`.
+
 ### Several merchant accounts
 
 Register each extra account under a key, with its own options (each is validated separately, so each needs its own `TestMode`), and inject it with `[FromKeyedServices]`. The unkeyed registration keeps working alongside:
