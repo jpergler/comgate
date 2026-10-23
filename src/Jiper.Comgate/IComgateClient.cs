@@ -38,6 +38,34 @@ public interface IComgateClient
     Task<PaymentStatusResult> GetPaymentStatusAsync(string transId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Captures a Preauthorization, debiting the reserved money (PUT <c>/v2.0/preauth/transId/{transId}.json</c>).
+    /// Only valid once the Payment is <see cref="PaymentStatus.Authorized"/>.
+    /// </summary>
+    /// <param name="transId">ComGate's identifier of the Payment, e.g. <c>AB12-CD34-EF56</c>.</param>
+    /// <param name="amount">
+    /// The Amount to capture, in major units of the Payment's Currency, up to the Payment's Amount.
+    /// <see langword="null"/> captures the full Amount.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="transId"/> is null, empty or white space, or <paramref name="amount"/> has more than two
+    /// decimal places or is too large. Nothing was sent.
+    /// </exception>
+    /// <exception cref="ComgateException">ComGate rejected the request or answered with an error.</exception>
+    Task CapturePreauthorizationAsync(string transId, decimal? amount = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Releases a Preauthorization, returning the reserved money to the payer
+    /// (DELETE <c>/v2.0/preauth/transId/{transId}.json</c>).
+    /// Only valid once the Payment is <see cref="PaymentStatus.Authorized"/>.
+    /// </summary>
+    /// <param name="transId">ComGate's identifier of the Payment, e.g. <c>AB12-CD34-EF56</c>.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="ArgumentException"><paramref name="transId"/> is null, empty or white space. Nothing was sent.</exception>
+    /// <exception cref="ComgateException">ComGate rejected the request or answered with an error.</exception>
+    Task ReleasePreauthorizationAsync(string transId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Cancels a PENDING Payment (DELETE <c>/v2.0/payment/transId/{transId}.json</c>).
     /// </summary>
     /// <remarks>

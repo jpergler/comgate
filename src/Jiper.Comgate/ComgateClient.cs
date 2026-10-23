@@ -244,6 +244,31 @@ public sealed class ComgateClient : IComgateClient
             .ToList();
     }
 
+    /// <inheritdoc/>
+    public async Task CapturePreauthorizationAsync(string transId, decimal? amount = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(transId);
+        CapturePreauthorizationBody body = new()
+        {
+            Amount = amount is { } value ? WireFormat.ToMinorUnits(value, nameof(amount)) : null,
+        };
+
+        await SendForPreauthorizationAsync(
+                HttpMethod.Put,
+                transId,
+                JsonContent.Create(body, ComgateJsonContext.Default.CapturePreauthorizationBody),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task ReleasePreauthorizationAsync(string transId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(transId);
+
+        await SendForPreauthorizationAsync(HttpMethod.Delete, transId, null, cancellationToken).ConfigureAwait(false);
+    }
+
     private string TestQuery => _testMode ? "?test=true" : "?test=false";
 
     /// <inheritdoc/>
@@ -371,6 +396,31 @@ public sealed class ComgateClient : IComgateClient
         }
 
         return query.Append(TestQuery.AsSpan(1)).ToString();
+    }
+
+    /// <summary>
+    /// Sends a request to <c>/v2.0/preauth/transId/{transId}.json</c>, whose response carries only the
+    /// <c>code</c> / <c>message</c> envelope. A 204 No Content, which the YAML documents next to 200, counts as success.
+    /// </summary>
+    private async Task SendForPreauthorizationAsync(
+        HttpMethod method,
+        string transId,
+        HttpContent? content,
+        CancellationToken cancellationToken)
+    {
+        string path = $"v2.0/preauth/transId/{Uri.EscapeDataString(transId)}.json";
+        (string json, HttpStatusCode statusCode) = await SendCoreAsync(method, path, "", content, cancellationToken).ConfigureAwait(false);
+
+        if (statusCode == HttpStatusCode.NoContent)
+        {
+            return;
+        }
+
+        ComgateResponse result = Deserialize(json, ComgateJsonContext.Default.ComgateResponse, method, path, statusCode);
+        if (result.Code is not 0)
+        {
+            throw CreateException($"ComGate rejected {method} /{path}", result, statusCode);
+        }
     }
 
     /// <param name="method">The HTTP method.</param>

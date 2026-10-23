@@ -84,6 +84,14 @@ foreach (Transfer transfer in await comgate.GetTransferListAsync(new DateOnly(20
 }
 ```
 
+A Payment created with `Preauthorization = true` only reserves the money. Once its status is `Authorized`, capture it (in full, or a lower Amount) or release it:
+
+```csharp
+await comgate.CapturePreauthorizationAsync(transId, cancellationToken: cancellationToken);  // full Amount
+await comgate.CapturePreauthorizationAsync(transId, 150.00m, cancellationToken);           // part of it
+await comgate.ReleasePreauthorizationAsync(transId, cancellationToken);                    // return it to the payer
+```
+
 Transfer statements and daily archives download as a `ComgateFile` (file name and content bytes):
 
 ```csharp
