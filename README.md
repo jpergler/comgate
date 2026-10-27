@@ -2,28 +2,57 @@
 
 Typed .NET client for the [ComGate](https://www.comgate.cz) payment gateway REST API v2.0.
 
-> **Work in progress.** Not yet usable; preview packages are published as `0.1.0-preview.N`.
+> **Preview.** Every operation of the ComGate REST API v2.0 is implemented and tested against ComGate's Test mode. Until 1.0, packages are published as `0.x` previews and the public API may still change between versions.
 
 | Package | Purpose |
 |---|---|
 | `Jiper.Comgate` | API client, models, notification parsing and secret verification, `AddComgate()` DI registration |
 | `Jiper.Comgate.AspNetCore` | `MapComgateWebhook()` endpoint for ASP.NET Core |
 
-Targets `net10.0`.
+Targets `net10.0`. Both packages are trimming- and native AOT-compatible.
 
-## Usage
+## Install
+
+```sh
+dotnet add package Jiper.Comgate --prerelease
+```
+
+If you host the Webhook in ASP.NET Core, also add the endpoint package (it references `Jiper.Comgate`, so this one line is enough there):
+
+```sh
+dotnet add package Jiper.Comgate.AspNetCore --prerelease
+```
+
+## Configuration
+
+Each merchant account has three settings (`ComgateOptions`):
+
+| Setting | What it is |
+|---|---|
+| `Merchant` | The e-shop identifier (Client Portal: e-shop settings, e-shop connection). |
+| `Secret` | The API password of the e-shop connection. Sent only in the `Authorization` header and never logged or included in exception messages. |
+| `TestMode` | `true` to create Payments in Test mode (no money moves), `false` for production. **Required.** |
+
+`TestMode` has no default. ComGate treats a request without `test` as production, so a development environment that forgot the flag would silently create real Payments. Instead, options validation runs at startup and the app fails to start unless `TestMode` is set to `true` or `false` ([ADR-0002](https://github.com/jpergler/comgate/blob/main/docs/adr/0002-test-mode-has-no-default.md)). `Merchant` and `Secret` are validated the same way.
+
+Put the non-secret values in `appsettings.json`:
 
 ```json
 {
   "Comgate": {
     "Merchant": "123456",
-    "Secret": "<from user secrets or environment>",
     "TestMode": true
   }
 }
 ```
 
-`TestMode` has no default: startup fails unless it is set to `true` or `false`, because ComGate treats a request without `test` as production.
+and the secret in user secrets during development (and an environment variable or secret store in production, e.g. `Comgate__Secret`):
+
+```sh
+dotnet user-secrets set Comgate:Secret <secret>
+```
+
+Then bind the section:
 
 ```csharp
 using Jiper.Comgate;
@@ -31,139 +60,16 @@ using Jiper.Comgate.Models;
 
 builder.Services.AddComgate(builder.Configuration.GetSection("Comgate"));
 
-// Inject IComgateClient:
-CreatePaymentResult payment = await comgate.CreatePaymentAsync(new CreatePaymentRequest
+// or in code:
+builder.Services.AddComgate(options =>
 {
-    Amount = 199.90m,
-    Currency = Currency.CZK,
-    Label = "Order 445566",
-    RefId = "445566",
-    Method = PaymentMethod.All,
-    Email = "payer@example.com",
-}, cancellationToken);
-
-// Store payment.TransId and redirect the payer to payment.Redirect.
-
-PaymentStatusResult status = await comgate.GetPaymentStatusAsync(payment.TransId, cancellationToken);
-if (status.Status == PaymentStatus.Paid)
-{
-    // Fulfil the order. status.Amount and status.Fee are in major units (Fee is null when ComGate reports "unknown").
-}
-
-// Cancel a PENDING Payment, or refund a paid one in full or in part:
-await comgate.CancelPaymentAsync(payment.TransId, cancellationToken);
-await comgate.RefundAsync(new RefundRequest { TransId = payment.TransId, Amount = 50m }, cancellationToken);
-
-// Refund a terminal (POS) Payment by its variable symbol and date:
-await comgate.RefundPosAsync(new PosRefundRequest
-{
-    VariableSymbol = "7654321",
-    Amount = 50m,
-    Date = new DateOnly(2026, 10, 22),
-}, cancellationToken);
-
-// List the methods to render your own picker; pass method.Id as CreatePaymentRequest.Method.
-IReadOnlyList<PaymentMethodDetails> methods = await comgate.GetPaymentMethodsAsync(
-    new GetPaymentMethodsRequest { Currency = Currency.CZK, Language = Language.English, Amount = 199.90m },
-    cancellationToken);
-
-// Serve this at /.well-known/apple-developer-merchantid-domain-association.
-string appleFile = await comgate.GetApplePayDomainAssociationAsync(Currency.CZK, cancellationToken);
-```
-
-Reconcile payouts from the Transfers of a day:
-
-```csharp
-foreach (Transfer transfer in await comgate.GetTransferListAsync(new DateOnly(2026, 10, 21), cancellationToken))
-{
-    foreach (TransferPayment row in await comgate.GetTransferDetailAsync(transfer.TransferId, cancellationToken))
-    {
-        // row.RefId, row.TransId, row.Amount, row.TransferredAmount, row.Fee (major units; fees can be negative),
-        // row.CreatedAt and row.PaidAt (with the Europe/Prague offset).
-    }
-}
-```
-
-A Payment created with `Preauthorization = true` only reserves the money. Once its status is `Authorized`, capture it (in full, or a lower Amount) or release it:
-
-```csharp
-await comgate.CapturePreauthorizationAsync(transId, cancellationToken: cancellationToken);  // full Amount
-await comgate.CapturePreauthorizationAsync(transId, 150.00m, cancellationToken);           // part of it
-await comgate.ReleasePreauthorizationAsync(transId, cancellationToken);                    // return it to the payer
-```
-
-A paid Payment created with `InitRecurring = true` can be charged again without the payer taking part:
-
-```csharp
-ChargeRecurringResult charge = await comgate.ChargeRecurringAsync(new ChargeRecurringRequest
-{
-    InitRecurringId = payment.TransId,
-    Amount = 199.90m,
-    Currency = Currency.CZK,
-    Label = "Subscription",
-    RefId = "445567",
-}, cancellationToken);
-// charge.TransId identifies the new Payment.
-```
-
-Transfer statements and daily archives download as a `ComgateFile` (file name and content bytes):
-
-```csharp
-ComgateFile? csv = await comgate.GetSingleTransferCsvAsync(transferId, cancellationToken);
-ComgateFile? abo = await comgate.GetSingleTransferAboAsync(transferId, AboVersion.V2, AboEncoding.Windows1250, cancellationToken);
-ComgateFile? dailyZip = await comgate.DownloadDailyCsvAsync(new DateOnly(2026, 10, 21), cancellationToken);
-// null when ComGate answers 204 No Content.
-```
-
-Update the gateway configuration; only the values you set are sent:
-
-```csharp
-GatewayConfigurationResult config = await comgate.UpdateConfigurationAsync(new GatewayConfiguration
-{
-    Logo = new GatewayImage("image/png", await File.ReadAllBytesAsync("logo.png", cancellationToken)),
-    HeaderColor = "#F2C7AF",
-    NotificationUrl = new Uri("https://shop.example.com/comgate/notification"),
-    AllowedIpAddresses = ["203.0.113.10/32"],
-}, cancellationToken);
-```
-
-A non-zero ComGate result code or a non-success HTTP status throws `ComgateException`.
-
-### Notifications
-
-ComGate sends a Notification to your Webhook when a Payment's status changes: JSON for v2.0 Payments, form-urlencoded for v1.0-style ones. In ASP.NET Core, map the Webhook with `Jiper.Comgate.AspNetCore`:
-
-```csharp
-app.MapComgateWebhook("/comgate/notification", async (notification, comgate, cancellationToken) =>
-{
-    // A Notification is only a hint, never proof of payment: re-check the status and act on that.
-    PaymentStatusResult status = await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
+    options.Merchant = "123456";
+    options.Secret = builder.Configuration["Comgate:Secret"]!;
+    options.TestMode = builder.Environment.IsDevelopment();
 });
-
-// A keyed account: verifies against its secret, and IComgateClient is that account's client.
-app.MapComgateWebhook("/comgate/sk/notification", "sk", async (notification, comgate, cancellationToken) => { /* ... */ });
-
-// Other services come from DI; give the parameter types (up to two services after the Notification).
-app.MapComgateWebhook("/comgate/notification", async (ComgateNotification notification, IComgateClient comgate,
-    OrderService orders, CancellationToken cancellationToken) => { /* ... */ });
 ```
 
-The Webhook answers a POST: `400` for a malformed body, `401` for a wrong secret (the handler isn't invoked for either), and `200` once the handler completes. An exception from the handler propagates, so ComGate retries. It binds nothing by reflection, so it is trimming- and native AOT-safe.
-
-Elsewhere, parse the raw body and verify the echoed secret (compared in constant time) against the account's options:
-
-```csharp
-ComgateNotification notification = ComgateNotification.Parse(rawBody, contentType); // FormatException if malformed
-if (!notification.VerifySecret(options))  // IOptions<ComgateOptions>.Value, or IOptionsMonitor<ComgateOptions>.Get("sk")
-{
-    return 401;
-}
-
-// A Notification is only a hint, never proof of payment: re-check the status and act on that.
-PaymentStatusResult status = await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
-```
-
-Answer 2xx only after your handler succeeds; ComGate retries otherwise, so handle each `TransId` idempotently. An unknown status parses as `Status = null` with the original in `RawStatus`. The secret is never exposed by the model or its `ToString()`.
+`AddComgate()` registers `IComgateClient` as a typed `HttpClient` and returns the `IHttpClientBuilder`, so you can add handlers (logging, resilience; see [Retries](#retries)).
 
 ### Several merchant accounts
 
@@ -176,20 +82,264 @@ builder.Services.AddComgate("sk", builder.Configuration.GetSection("ComgateSk"))
 public sealed class SlovakCheckout([FromKeyedServices("sk")] IComgateClient comgate) { /* ... */ }
 ```
 
-Each key gets its own named `HttpClient` from `IHttpClientFactory`; the returned builder configures only that account's handlers.
+Each key gets its own named `HttpClient` from `IHttpClientFactory`; the returned builder configures only that account's handlers. A keyed account's options are `IOptionsMonitor<ComgateOptions>.Get("sk")`.
 
 ### Without dependency injection
 
-For consoles and scripts, construct the client directly. It sends the same requests as the registered one:
+For consoles and scripts, construct the client directly. It sends the same requests as the registered one and validates the options in the constructor:
 
 ```csharp
 using HttpClient httpClient = new();
 ComgateClient comgate = new(httpClient, new ComgateOptions { Merchant = "123456", Secret = secret, TestMode = true });
 ```
 
+## Usage
+
+The examples below use an injected `IComgateClient comgate`. Every method takes an optional `CancellationToken`.
+
+### Create a Payment and redirect the payer
+
+```csharp
+CreatePaymentResult payment = await comgate.CreatePaymentAsync(new CreatePaymentRequest
+{
+    Amount = 199.90m,
+    Currency = Currency.CZK,
+    Label = "Order 445566",
+    RefId = "445566",              // your order number
+    Method = PaymentMethod.All,    // or a specific method, e.g. one from GetPaymentMethodsAsync
+    Email = "payer@example.com",
+}, cancellationToken);
+
+// Store payment.TransId with the order, then send the payer to ComGate:
+return Results.Redirect(payment.Redirect.ToString());
+```
+
+Store and use `payment.Redirect` as is; don't rewrite its host. After paying, the payer comes back to the return URLs set in the Client Portal (or `PaidUrl`, `CancelledUrl` and `PendingUrl` on the request). The return is not proof of payment: check the status.
+
+### Get its status
+
+```csharp
+PaymentStatusResult status = await comgate.GetPaymentStatusAsync(payment.TransId, cancellationToken);
+switch (status.Status)
+{
+    case PaymentStatus.Paid:
+        // Fulfil the order. status.Fee is null while ComGate reports it as "unknown".
+        break;
+    case PaymentStatus.Cancelled:
+        // status.ErrorReason says why, when ComGate knows.
+        break;
+    case PaymentStatus.Pending:
+    case PaymentStatus.Authorized:
+        break;
+}
+```
+
+### Cancel or refund
+
+```csharp
+// Cancel a PENDING Payment:
+await comgate.CancelPaymentAsync(payment.TransId, cancellationToken);
+
+// Refund a paid Payment in full or in part:
+await comgate.RefundAsync(new RefundRequest { TransId = payment.TransId, Amount = 50m }, cancellationToken);
+
+// Refund a terminal (POS) Payment by its variable symbol and date:
+await comgate.RefundPosAsync(new PosRefundRequest
+{
+    VariableSymbol = "7654321",
+    Amount = 50m,
+    Date = new DateOnly(2026, 10, 22),
+}, cancellationToken);
+```
+
+### Capture a Preauthorization
+
+A Payment created with `Preauthorization = true` only reserves the money. Once its status is `Authorized`, capture it (in full, or a lower Amount) or release it:
+
+```csharp
+await comgate.CapturePreauthorizationAsync(transId, cancellationToken: cancellationToken);  // full Amount
+await comgate.CapturePreauthorizationAsync(transId, 150.00m, cancellationToken);           // part of it
+await comgate.ReleasePreauthorizationAsync(transId, cancellationToken);                    // return it to the payer
+```
+
+### Charge a Recurring payment
+
+A paid Payment created with `InitRecurring = true` can be charged again without the payer taking part:
+
+```csharp
+ChargeRecurringResult charge = await comgate.ChargeRecurringAsync(new ChargeRecurringRequest
+{
+    InitRecurringId = initialPayment.TransId,
+    Amount = 199.90m,
+    Currency = Currency.CZK,
+    Label = "Subscription",
+    RefId = "445567",
+}, cancellationToken);
+// charge.TransId identifies the new Payment; check its status like any other.
+```
+
+### List Payment methods
+
+Render your own method picker and pass the chosen `Id` as `CreatePaymentRequest.Method`:
+
+```csharp
+IReadOnlyList<PaymentMethodDetails> methods = await comgate.GetPaymentMethodsAsync(
+    new GetPaymentMethodsRequest { Currency = Currency.CZK, Language = Language.English, Amount = 199.90m },
+    cancellationToken);
+
+foreach (PaymentMethodDetails method in methods)
+{
+    // method.Id, method.Name, method.Description, method.Logo, ...
+}
+
+// For Apple Pay, serve this at /.well-known/apple-developer-merchantid-domain-association:
+string appleFile = await comgate.GetApplePayDomainAssociationAsync(Currency.CZK, cancellationToken);
+```
+
+### Transfers and files
+
+Reconcile payouts from the Transfers of a day (in Test mode, ComGate returns sample Transfers):
+
+```csharp
+foreach (Transfer transfer in await comgate.GetTransferListAsync(new DateOnly(2026, 10, 21), cancellationToken))
+{
+    foreach (TransferPayment row in await comgate.GetTransferDetailAsync(transfer.TransferId, cancellationToken))
+    {
+        // row.RefId, row.TransId, row.Amount, row.TransferredAmount, row.Fee (major units; fees can be negative),
+        // row.CreatedAt and row.PaidAt (with the Europe/Prague offset).
+    }
+}
+```
+
+Transfer statements and daily archives download as a `ComgateFile` (file name and content bytes), or `null` when ComGate answers `204 No Content`:
+
+```csharp
+ComgateFile? csv = await comgate.GetSingleTransferCsvAsync(transferId, cancellationToken);
+ComgateFile? abo = await comgate.GetSingleTransferAboAsync(transferId, AboVersion.V2, AboEncoding.Windows1250, cancellationToken);
+ComgateFile? dailyCsvZip = await comgate.DownloadDailyCsvAsync(new DateOnly(2026, 10, 21), cancellationToken);
+ComgateFile? dailyAboZip = await comgate.DownloadDailyAboAsync(new DateOnly(2026, 10, 21), cancellationToken: cancellationToken);
+
+if (csv is not null)
+{
+    await File.WriteAllBytesAsync(csv.FileName, csv.Content, cancellationToken);
+}
+```
+
+### Update the gateway configuration
+
+Only the values you set are sent; ComGate keeps the others:
+
+```csharp
+GatewayConfigurationResult config = await comgate.UpdateConfigurationAsync(new GatewayConfiguration
+{
+    Logo = new GatewayImage("image/png", await File.ReadAllBytesAsync("logo.png", cancellationToken)),
+    HeaderColor = "#F2C7AF",
+    NotificationUrl = new Uri("https://shop.example.com/comgate/notification"),
+    AllowedIpAddresses = ["203.0.113.10/32"],
+}, cancellationToken);
+```
+
+## Webhook
+
+ComGate sends a Notification to your Webhook when a Payment's status changes: JSON for v2.0 Payments, form-urlencoded for v1.0-style ones. In ASP.NET Core, map the Webhook with `Jiper.Comgate.AspNetCore`. It parses the body, verifies the echoed secret against the account's options, and then calls your handler with the account's `IComgateClient`:
+
+```csharp
+app.MapComgateWebhook("/comgate/notification", async (notification, comgate, cancellationToken) =>
+{
+    // A Notification is only a hint: re-check the status and act on that.
+    PaymentStatusResult status = await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
+
+    if (status.Status == PaymentStatus.Paid)
+    {
+        // Fulfil the order once, even if this runs again for the same (TransId, Status).
+    }
+});
+
+// A keyed account: verifies against its secret, and IComgateClient is that account's client.
+app.MapComgateWebhook("/comgate/sk/notification", "sk", async (notification, comgate, cancellationToken) => { /* ... */ });
+
+// Other services come from DI; give the parameter types (up to two services after the Notification).
+app.MapComgateWebhook("/comgate/notification", async (ComgateNotification notification, IComgateClient comgate,
+    OrderService orders, CancellationToken cancellationToken) =>
+{
+    PaymentStatusResult status = await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
+    await orders.ApplyPaymentStatusAsync(status, cancellationToken); // idempotent on (TransId, Status)
+});
+```
+
+The Webhook answers a POST: `400` for a malformed body, `401` for a wrong secret (the handler isn't invoked for either), and `200` once the handler completes. An exception from the handler propagates, so ComGate redelivers. It binds nothing by reflection, so it is trimming- and native AOT-safe. Set the Webhook's URL in the Client Portal or with `GatewayConfiguration.NotificationUrl`.
+
+Outside ASP.NET Core, parse the raw body and verify the echoed secret (compared in constant time) against the account's options:
+
+```csharp
+ComgateNotification notification = ComgateNotification.Parse(rawBody, contentType); // FormatException if malformed
+if (!notification.VerifySecret(options))  // IOptions<ComgateOptions>.Value, or IOptionsMonitor<ComgateOptions>.Get("sk")
+{
+    return 401;
+}
+
+PaymentStatusResult status = await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
+```
+
+An unknown status parses as `Status = null` with the original in `RawStatus`. The secret is never exposed by the model or its `ToString()`.
+
+### Notifications are hints
+
+Treat a Notification as "something changed on this Payment", never as proof of payment:
+
+- **Re-check the status.** Call `GetPaymentStatusAsync(notification.TransId)` and act on the status ComGate returns, not on the fields of the Notification. The status call is authenticated with your secret; the Notification is only as trustworthy as the request that delivered it.
+- **Process idempotently on `(TransId, Status)`.** ComGate redelivers a Notification (up to 1000 times) until your Webhook answers `2xx`, so the same one can arrive more than once, and Notifications for one Payment can arrive out of order. Record which `(TransId, Status)` pairs you have already handled and make handling one a second time a no-op, so an order is never fulfilled or credited twice.
+- **Answer `2xx` only after you have handled it.** If your handler fails, let it fail (`MapComgateWebhook` lets the exception propagate) so ComGate tries again.
+
+## Error handling
+
+When ComGate rejects a request or answers with a non-success HTTP status, the client throws `ComgateException`:
+
+| Property | Meaning |
+|---|---|
+| `Code` | The result code as a `ComgateErrorCode` (e.g. `RefundAmountTooHigh`, `InvalidEmailForRecurring`), `Unknown` for an undocumented code, or `null` when the response had none. |
+| `RawCode` | The result code exactly as ComGate returned it. |
+| `ComgateMessage` | ComGate's description of the error, if any. |
+| `StatusCode` | The HTTP status of the response, or `null` when there was no response. |
+
+`ComgateException` is also thrown when a successful response can't be read (for example, a required field is missing). Its `Message` never contains the merchant's secret.
+
+```csharp
+try
+{
+    await comgate.RefundAsync(new RefundRequest { TransId = transId, Amount = 500m }, cancellationToken);
+}
+catch (ComgateException exception) when (exception.Code == ComgateErrorCode.RefundAmountTooHigh)
+{
+    // Refund less.
+}
+```
+
+Invalid input is caught before anything is sent and throws `ArgumentException` (or `ArgumentNullException` / `ArgumentOutOfRangeException`); see [Amounts](#amounts). Network failures and timeouts surface from `HttpClient` unchanged, as `HttpRequestException` or `TaskCanceledException`.
+
+## Amounts
+
+Every Amount (and fee) is a `decimal` in major units of the currency: `199.90m` means CZK 199.90. The client converts to and from ComGate's integer minor units (`19990`) on the wire, so you never handle cents yourself.
+
+These inputs are rejected with `ArgumentException` before anything is sent:
+
+- an Amount with more than two decimal places (e.g. `10.005m`), rather than silently rounding it;
+- an Amount whose minor units don't fit a 32-bit integer (above about 21 million).
+
+Other checks, such as a minimum Amount or a refund higher than the Payment, are ComGate's and come back as `ComgateException`. Fees read from ComGate can be negative, and an unknown fee reads as `null`.
+
 ## Retries
 
-The client never retries requests. Payment creation and refunds have no idempotency key, so retrying a timed-out POST can create a second payment or refund twice. If you add resilience to the `HttpClient`, retry GET operations only.
+The client never retries a request ([ADR-0004](https://github.com/jpergler/comgate/blob/main/docs/adr/0004-no-built-in-retries.md)). Creating a Payment, charging a Recurring payment and refunding have no idempotency key: if a POST times out, ComGate may still have processed it, and sending it again can create a second Payment, charge the payer twice or refund twice.
+
+Only GET operations (status, Payment methods, Transfers, statements and downloads) are safe to retry blindly. If you add resilience to the `HttpClient` (e.g. with `Microsoft.Extensions.Http.Resilience`), restrict retries to GET:
+
+```csharp
+builder.Services.AddComgate(builder.Configuration.GetSection("Comgate"))
+    .AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
+```
+
+After a timed-out POST, check what happened before trying again: look the Payment up by status, or wait for its Notification.
 
 ## Development
 
