@@ -98,6 +98,23 @@ public sealed class TransferDetailTests
         Assert.Equal(expected.Offset, row.PaidAt!.Value.Offset);
     }
 
+    [Theory]
+    [InlineData("2018-12-03 0:11:00", "2018-12-03T00:11:00+01:00")] // winter time (CET)
+    [InlineData("2023-07-06 9:05:30", "2023-07-06T09:05:30+02:00")] // summer time (CEST)
+    public async Task ReadsTimestampsWithSingleDigitHour(string wire, string expectedIso)
+    {
+        using ComgateTestHost host = new(() => CannedResponses.TransferDetail(createdAt: wire, paidAt: $"\"{wire}\""));
+
+        TransferPayment row = Assert.Single(await host.Client.GetTransferDetailAsync(
+            1234567, TestContext.Current.CancellationToken));
+
+        DateTimeOffset expected = DateTimeOffset.Parse(expectedIso, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(expected, row.CreatedAt);
+        Assert.Equal(expected.Offset, row.CreatedAt.Offset);
+        Assert.Equal(expected, row.PaidAt);
+        Assert.Equal(expected.Offset, row.PaidAt!.Value.Offset);
+    }
+
     [Fact]
     public async Task ReadsNullableFields()
     {
