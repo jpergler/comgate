@@ -7,6 +7,7 @@ namespace Jiper.Comgate.Serialization;
 /// <summary>
 /// Reads a <c>yyyy-MM-dd HH:mm:ss</c> timestamp in Europe/Prague local time as a <see cref="DateTimeOffset"/>
 /// with the offset in force at that moment (+01:00 in winter, +02:00 in summer).
+/// The hour may also come without a leading zero (<c>yyyy-MM-dd H:mm:ss</c>, e.g. <c>2018-12-03 0:11:00</c>).
 /// An empty string reads as <see langword="null"/>.
 /// </summary>
 /// <remarks>
@@ -14,7 +15,9 @@ namespace Jiper.Comgate.Serialization;
 /// </remarks>
 internal sealed class PragueDateTimeConverter : JsonConverter<DateTimeOffset?>
 {
-    private const string Format = "yyyy-MM-dd HH:mm:ss";
+    private const string ExpectedFormatDescription = "yyyy-MM-dd H(H):mm:ss";
+
+    private static readonly string[] Formats = ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd H:mm:ss"];
 
     public static TimeZoneInfo Prague { get; } = FindPrague();
 
@@ -33,14 +36,14 @@ internal sealed class PragueDateTimeConverter : JsonConverter<DateTimeOffset?>
                     return null;
                 }
 
-                if (DateTime.TryParseExact(value, Format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime local))
+                if (DateTime.TryParseExact(value, Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime local))
                 {
                     return new DateTimeOffset(local, Prague.GetUtcOffset(local));
                 }
 
-                throw new JsonException($"'{value}' is not a {Format} timestamp.");
+                throw new JsonException($"'{value}' is not a {ExpectedFormatDescription} timestamp.");
             default:
-                throw new JsonException($"Expected a {Format} timestamp, got {reader.TokenType}.");
+                throw new JsonException($"Expected a {ExpectedFormatDescription} timestamp, got {reader.TokenType}.");
         }
     }
 
