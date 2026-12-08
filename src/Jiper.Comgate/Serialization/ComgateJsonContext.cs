@@ -2,7 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace Jiper.Comgate.Serialization;
 
-[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+// ComGate's keys differ in case from its documentation (e.g. "ID ComGate" vs "ID Comgate"), so keys match ignoring case.
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(ApplePayDomainAssociationResponse))]
 [JsonSerializable(typeof(CapturePreauthorizationBody))]
 [JsonSerializable(typeof(ChargeRecurringBody))]

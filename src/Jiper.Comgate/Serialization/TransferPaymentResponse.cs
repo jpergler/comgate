@@ -15,7 +15,7 @@ internal sealed class TransferPaymentResponse
     [JsonPropertyName("Datum zaplacení"), JsonConverter(typeof(PragueDateTimeConverter))] public DateTimeOffset? PaidAt { get; set; }
     [JsonPropertyName("Datum převodu")] public DateOnly? TransferDate { get; set; }
     [JsonPropertyName("Měsíc fakturace"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public int? BillingMonth { get; set; }
-    [JsonPropertyName("ID Comgate")] public string? TransId { get; set; }
+    [JsonPropertyName("ID ComGate")] public string? TransId { get; set; }
     [JsonPropertyName("Metoda")] public string? MethodName { get; set; }
     [JsonPropertyName("Produkt")] public string? ProductName { get; set; }
     [JsonPropertyName("Popis")] public string? Label { get; set; }
@@ -55,9 +55,9 @@ internal sealed class TransferPaymentResponse
             TransId = TransId,
             MethodName = WireFormat.NullIfEmpty(MethodName),
             ProductName = WireFormat.NullIfEmpty(ProductName),
-            Label = WireFormat.NullIfEmpty(Label),
+            Label = WireFormat.NullIfPlaceholder(Label),
             Email = WireFormat.NullIfEmpty(Email),
-            VariableSymbol = WireFormat.NullIfEmpty(VariableSymbol),
+            VariableSymbol = WireFormat.NullIfPlaceholder(VariableSymbol),
             TransferVariableSymbol = WireFormat.NullIfEmpty(TransferVariableSymbol),
             RefId = WireFormat.NullIfEmpty(RefId),
             Currency = currency,
