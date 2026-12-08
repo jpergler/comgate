@@ -179,7 +179,60 @@ public sealed class TransferDetailTests
             HttpStatusCode.OK,
             """[{"typ":1,"Merchant":"123456","Datum založení":"2023-01-06 14:11:30","Datum převodu":"2023-01-10","Měna":"EUR","Potvrzená částka":"10,00","Převedená částka":"9,65"}]"""));
 
-        await Assert.ThrowsAsync<ComgateException>(
+        ComgateException exception = await Assert.ThrowsAsync<ComgateException>(
             () => host.Client.GetTransferDetailAsync(1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal("ComGate returned a Transfer row at index 0 without ID ComGate.", exception.Message);
+    }
+
+    [Fact]
+    public async Task ReadsRefundRowAsTheTestModeSendsIt()
+    {
+        // As GET ?test=true answered on 2026-12-08: "ID ComGate" instead of the documented "ID Comgate", numbers as
+        // strings and "-" for values a refund has none of.
+        using ComgateTestHost host = new(() => CannedResponses.Json(
+            HttpStatusCode.OK,
+            """
+            [
+              {
+                "typ": "2",
+                "Merchant": "123456",
+                "Datum založení": "2018-11-27 7:44:00",
+                "Datum zaplacení": "2018-12-04 12:56:00",
+                "Datum převodu": "2018-12-04",
+                "Měsíc fakturace": "201812",
+                "ID ComGate": "TYY7-ZCI2-YQDF",
+                "Metoda": "Platba kartou",
+                "Produkt": "Refundace ze dne 27.11.2018 07:44:40",
+                "Popis": "-",
+                "E-mail plátce": "payer@example.com",
+                "Variabilní symbol plátce": "-",
+                "Variabilní symbol převodu": "62533246",
+                "ID od klienta": "1518983018",
+                "Měna": "CZK",
+                "Potvrzená částka": "-280",
+                "Převedená částka": "-282",
+                "Poplatek celkem": "-2",
+                "Poplatek mezibankovní": "0",
+                "Poplatek asociace": "0",
+                "Poplatek zpracovatel": "0",
+                "Typ karty": null
+              }
+            ]
+            """));
+
+        TransferPayment row = Assert.Single(await host.Client.GetTransferDetailAsync(
+            1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal(2, row.Type);
+        Assert.Equal("TYY7-ZCI2-YQDF", row.TransId);
+        Assert.Equal(201812, row.BillingMonth);
+        Assert.Equal(new DateTimeOffset(2018, 11, 27, 7, 44, 0, TimeSpan.FromHours(1)), row.CreatedAt);
+        Assert.Null(row.Label);
+        Assert.Null(row.VariableSymbol);
+        Assert.Equal(-280m, row.Amount);
+        Assert.Equal(-282m, row.TransferredAmount);
+        Assert.Equal(-2m, row.Fee);
+        Assert.Null(row.CardType);
     }
 }

@@ -264,12 +264,22 @@ public sealed class ComgateClient : IComgateClient
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return response
-            .Select(item => item?.ToPayment()
-                ?? throw new ComgateException(
-                    "ComGate returned a Transfer row without one of typ, Merchant, Datum založení, Datum převodu, "
-                    + "ID Comgate, Měna, Potvrzená částka or Převedená částka."))
-            .ToList();
+        List<TransferPayment> payments = new(response.Count);
+        for (int index = 0; index < response.Count; index++)
+        {
+            if (response[index] is not { } item)
+            {
+                throw new ComgateException(
+                    string.Create(CultureInfo.InvariantCulture, $"ComGate returned an empty Transfer row at index {index}."));
+            }
+
+            payments.Add(item.ToPayment(out IReadOnlyList<string> missing)
+                ?? throw new ComgateException(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"ComGate returned a Transfer row at index {index} without {string.Join(", ", missing)}.")));
+        }
+
+        return payments;
     }
 
     /// <inheritdoc/>

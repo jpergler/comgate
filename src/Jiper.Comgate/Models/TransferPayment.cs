@@ -5,7 +5,8 @@ namespace Jiper.Comgate.Models;
 /// </summary>
 /// <remarks>
 /// ComGate sends the row with Czech keys; each property names the key it comes from. Amounts are in major units
-/// and fees can be negative. Optional values ComGate sends empty are <see langword="null"/>.
+/// and fees can be negative. Optional values ComGate sends empty are <see langword="null"/>, and so are
+/// <see cref="Label"/> and <see cref="VariableSymbol"/> when ComGate sends <c>-</c>, as it does on refund rows.
 /// </remarks>
 public sealed record TransferPayment
 {
@@ -27,7 +28,7 @@ public sealed record TransferPayment
     /// <summary>The billing month of the Payment (<c>Měsíc fakturace</c>).</summary>
     public int? BillingMonth { get; init; }
 
-    /// <summary>ComGate's identifier of the Payment, e.g. <c>AB12-CD34-EF56</c> (<c>ID Comgate</c>).</summary>
+    /// <summary>ComGate's identifier of the Payment, e.g. <c>AB12-CD34-EF56</c> (<c>ID ComGate</c>).</summary>
     public required string TransId { get; init; }
 
     /// <summary>
