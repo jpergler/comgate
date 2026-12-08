@@ -268,7 +268,7 @@ public sealed class ComgateClient : IComgateClient
             .Select(item => item?.ToPayment()
                 ?? throw new ComgateException(
                     "ComGate returned a Transfer row without one of typ, Merchant, Datum založení, Datum převodu, "
-                    + "ID Comgate, Měna, Potvrzená částka or Převedená částka."))
+                    + "ID ComGate, Měna, Potvrzená částka or Převedená částka."))
             .ToList();
     }
 

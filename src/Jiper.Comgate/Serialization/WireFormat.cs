@@ -110,4 +110,13 @@ internal static class WireFormat
     {
         return string.IsNullOrWhiteSpace(value) ? null : value;
     }
+
+    /// <summary>
+    /// Returns <see langword="null"/> for an optional value ComGate sent empty, as white space or as <c>-</c>, which
+    /// it uses for values a row has none of (e.g. on refund rows of the Transfer detail).
+    /// </summary>
+    public static string? NullIfPlaceholder(string? value)
+    {
+        return NullIfEmpty(value) is { } text && text.Trim() != "-" ? text : null;
+    }
 }
