@@ -205,11 +205,21 @@ foreach (Transfer transfer in await comgate.GetTransferListAsync(new DateOnly(20
 {
     foreach (TransferPayment row in await comgate.GetTransferDetailAsync(transfer.TransferId, cancellationToken))
     {
-        // row.RefId, row.TransId, row.Amount, row.TransferredAmount, row.Fee (major units; fees can be negative),
-        // row.CreatedAt and row.PaidAt (with the Europe/Prague offset).
+        // row.Type, row.RefId, row.TransId, row.Amount, row.TransferredAmount, row.Fee (major units; fees can be
+        // negative), row.CreatedAt and row.PaidAt (with the Europe/Prague offset). Only row.Type is guaranteed.
     }
 }
 ```
+
+The Transfer detail has one row per item of the payout, and ComGate fills in only the values that apply to the row's type (`typ`):
+
+| Row | `Type` | What to expect |
+| --- | --- | --- |
+| Payment | `1` | `TransId`, amounts and fees; `PaidAt`, `Email`, `Label` and `VariableSymbol` as given when the Payment was created. |
+| Refund | `2` | `TransId` of the refunded Payment, negative amounts; `Label` and `VariableSymbol` are `null` (ComGate sends `-`). |
+| Fee | other | A fee ComGate charged, e.g. the monthly gateway fee (`ProductName` such as `Poplatek - provoz brány 202610`). It has no Payment, so `TransId` is `null`. |
+
+Every property except `Type` is nullable, since ComGate's documentation describes only Payment rows and the other types leave values out. When a row can't be read, the `ComgateException` names the row's index, its `typ` and the field, without the row's personal data.
 
 Transfer statements and daily archives download as a `ComgateFile` (file name and content bytes), or `null` when ComGate answers `204 No Content`:
 
@@ -366,6 +376,20 @@ dotnet test -- --filter-not-trait "Category=Integration"
 ```
 
 Each run creates real Test-mode Payments (visible in the Client Portal); they stay PENDING until they expire.
+
+### Contract tests against production
+
+Test mode answers with sample data that doesn't cover everything production sends (e.g. fee rows in the Transfer detail). The contract tests read the Transfers of the last 92 days in production mode and fail on any Transfer or row the client can't read. They call only GET endpoints, so they can't create or change anything. Run them before every release and whenever ComGate changes its API:
+
+```sh
+dotnet user-secrets --project tests/Jiper.Comgate.Tests set ComgateProduction:Merchant <merchant-id>
+dotnet user-secrets --project tests/Jiper.Comgate.Tests set ComgateProduction:Secret <secret>
+dotnet test -- --filter-trait "Category=Contract"
+```
+
+The environment variables `ComgateProduction__Merchant` and `ComgateProduction__Secret` work as well, and `ComgateProduction:Days` changes the range. Without production credentials the contract tests are skipped; CI doesn't set them.
+
+When a production response doesn't read, add it anonymised to `tests/Jiper.Comgate.Tests/Fixtures/` (see the README there) as a regression test before fixing the client.
 
 ## Releasing
 

@@ -257,19 +257,80 @@ public sealed class ComgateClient : IComgateClient
     /// <inheritdoc/>
     public async Task<IReadOnlyList<TransferPayment>> GetTransferDetailAsync(long transferId, CancellationToken cancellationToken = default)
     {
-        List<TransferPaymentResponse> response = await SendForArrayAsync(
+        // Rows are read one by one, so that an unreadable row can be reported by its index and typ.
+        List<JsonElement> rows = await SendForArrayAsync(
                 string.Create(CultureInfo.InvariantCulture, $"v2.0/singleTransfer/transferId/{transferId}.json"),
                 TestQuery,
-                ComgateJsonContext.Default.ListTransferPaymentResponse,
+                ComgateJsonContext.Default.ListJsonElement,
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return response
-            .Select(item => item?.ToPayment()
-                ?? throw new ComgateException(
-                    "ComGate returned a Transfer row without one of typ, Merchant, Datum založení, Datum převodu, "
-                    + "ID ComGate, Měna, Potvrzená částka or Převedená částka."))
-            .ToList();
+        return rows.Select(ReadTransferRow).ToList();
+    }
+
+    /// <summary>
+    /// Reads a row of the Transfer detail, or throws naming the row's index, its <c>typ</c> and the field that is
+    /// missing or invalid, but no value that could be personal data.
+    /// </summary>
+    private static TransferPayment ReadTransferRow(JsonElement row, int index)
+    {
+        if (row.ValueKind != JsonValueKind.Object)
+        {
+            throw new ComgateException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"ComGate returned Transfer row {index} as {row.ValueKind} instead of an object."));
+        }
+
+        string type = TransferRowType(row);
+        TransferPaymentResponse? response;
+        try
+        {
+            response = row.Deserialize(ComgateJsonContext.Default.TransferPaymentResponse);
+        }
+        catch (JsonException exception)
+        {
+            throw new ComgateException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"ComGate returned Transfer row {index} (typ {type}) with an invalid {FieldName(exception.Path)}."),
+                exception);
+        }
+
+        return response?.ToPayment()
+            ?? throw new ComgateException(string.Create(
+                CultureInfo.InvariantCulture, $"ComGate returned Transfer row {index} (typ {type}) without typ."));
+    }
+
+    /// <summary>The row's <c>typ</c> as sent, for error messages, or <c>missing</c>.</summary>
+    private static string TransferRowType(JsonElement row)
+    {
+        foreach (JsonProperty property in row.EnumerateObject())
+        {
+            if (string.Equals(property.Name, "typ", StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Value.ValueKind switch
+                {
+                    JsonValueKind.String when property.Value.GetString() is { Length: > 0 and <= 20 } text => $"'{text}'",
+                    JsonValueKind.Number => property.Value.GetRawText(),
+                    _ => property.Value.ValueKind.ToString(),
+                };
+            }
+        }
+
+        return "missing";
+    }
+
+    /// <summary>The key a JSON path such as <c>$['Datum založení']</c> or <c>$.typ</c> points to.</summary>
+    private static string FieldName(string? path)
+    {
+        string? key = path switch
+        {
+            ['$', '[', '\'', .. var rest] => rest.Split("']")[0],
+            ['$', '.', .. var rest] => rest.Split('.', '[')[0],
+            _ => null,
+        };
+
+        return string.IsNullOrEmpty(key) ? "value" : $"'{key}'";
     }
 
     /// <inheritdoc/>

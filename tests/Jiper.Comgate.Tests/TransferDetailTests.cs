@@ -93,7 +93,7 @@ public sealed class TransferDetailTests
         DateTime local = DateTime.ParseExact(wire, "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
         DateTimeOffset expected = new(local, TimeSpan.FromHours(expectedOffsetHours));
         Assert.Equal(expected, row.CreatedAt);
-        Assert.Equal(expected.Offset, row.CreatedAt.Offset);
+        Assert.Equal(expected.Offset, row.CreatedAt!.Value.Offset);
         Assert.Equal(expected, row.PaidAt);
         Assert.Equal(expected.Offset, row.PaidAt!.Value.Offset);
     }
@@ -110,7 +110,7 @@ public sealed class TransferDetailTests
 
         DateTimeOffset expected = DateTimeOffset.Parse(expectedIso, System.Globalization.CultureInfo.InvariantCulture);
         Assert.Equal(expected, row.CreatedAt);
-        Assert.Equal(expected.Offset, row.CreatedAt.Offset);
+        Assert.Equal(expected.Offset, row.CreatedAt!.Value.Offset);
         Assert.Equal(expected, row.PaidAt);
         Assert.Equal(expected.Offset, row.PaidAt!.Value.Offset);
     }
@@ -173,14 +173,131 @@ public sealed class TransferDetailTests
     }
 
     [Fact]
-    public async Task MissingRequiredFieldThrows()
+    public async Task RowWithOnlyTypReads()
+    {
+        using ComgateTestHost host = new(() => CannedResponses.Json(HttpStatusCode.OK, """[{"typ":"3"}]"""));
+
+        TransferPayment row = Assert.Single(await host.Client.GetTransferDetailAsync(
+            1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal(new TransferPayment { Type = 3 }, row);
+    }
+
+    [Theory]
+    [InlineData("\"\"")]
+    [InlineData("null")]
+    public async Task EmptyOptionalValuesReadAsNull(string wire)
     {
         using ComgateTestHost host = new(() => CannedResponses.Json(
             HttpStatusCode.OK,
-            """[{"typ":1,"Merchant":"123456","Datum založení":"2023-01-06 14:11:30","Datum převodu":"2023-01-10","Měna":"EUR","Potvrzená částka":"10,00","Převedená částka":"9,65"}]"""));
+            $$"""
+            [{"typ":3,"Merchant":{{wire}},"Datum založení":{{wire}},"Datum převodu":{{wire}},"ID ComGate":{{wire}},
+              "Měna":{{wire}},"Potvrzená částka":{{wire}},"Převedená částka":{{wire}}}]
+            """));
 
-        await Assert.ThrowsAsync<ComgateException>(
+        TransferPayment row = Assert.Single(await host.Client.GetTransferDetailAsync(
+            1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal(new TransferPayment { Type = 3 }, row);
+    }
+
+    [Fact]
+    public async Task ReadsFeeRowAsProductionSendsIt()
+    {
+        // A fee row has no Payment of its own, so ComGate sends "ID ComGate": null (SP-78).
+        using ComgateTestHost host = new(() => FixtureTests.Respond("TransferDetail", "fee-production-reconstructed.json"));
+
+        TransferPayment row = Assert.Single(await host.Client.GetTransferDetailAsync(
+            1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal(3, row.Type);
+        Assert.Null(row.TransId);
+        Assert.Equal("Poplatek - provoz brány 202610", row.ProductName);
+        Assert.Null(row.Email);
+        Assert.Null(row.PaidAt);
+        Assert.Equal(-490m, row.TransferredAmount);
+    }
+
+    [Fact]
+    public async Task ReadsPaymentRefundAndFeeRowsTogether()
+    {
+        using ComgateTestHost host = new(() => CannedResponses.Json(
+            HttpStatusCode.OK,
+            """
+            [
+              {"typ":1,"ID ComGate":"AB12-CD34-EF56","Měna":"CZK","Potvrzená částka":"100","Převedená částka":"98"},
+              {"typ":2,"ID ComGate":"TYY7-ZCI2-YQDF","Měna":"CZK","Potvrzená částka":"-50","Převedená částka":"-50"},
+              {"typ":3,"ID ComGate":null,"Produkt":"Poplatek - provoz brány 202610","Měna":"CZK","Převedená částka":"-490"}
+            ]
+            """));
+
+        IReadOnlyList<TransferPayment> rows = await host.Client.GetTransferDetailAsync(
+            1234567, TestContext.Current.CancellationToken);
+
+        Assert.Equal([1, 2, 3], rows.Select(row => row.Type));
+        Assert.Equal(["AB12-CD34-EF56", "TYY7-ZCI2-YQDF", null], rows.Select(row => row.TransId));
+    }
+
+    [Fact]
+    public async Task RowWithoutTypThrowsWithIndex()
+    {
+        using ComgateTestHost host = new(() => CannedResponses.Json(
+            HttpStatusCode.OK,
+            """[{"typ":1},{"Merchant":"123456","E-mail plátce":"payer@example.com"}]"""));
+
+        ComgateException exception = await Assert.ThrowsAsync<ComgateException>(
             () => host.Client.GetTransferDetailAsync(1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal("ComGate returned Transfer row 1 (typ missing) without typ.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("Datum založení", "\"06.01.2023 14:11:30\"")]
+    [InlineData("Datum převodu", "\"10.01.2023\"")]
+    [InlineData("Měna", "42")]
+    [InlineData("Převedená částka", "\"1.234,56\"")]
+    [InlineData("Měsíc fakturace", "\"říjen\"")]
+    public async Task InvalidFieldThrowsNamingFieldIndexAndTyp(string key, string wire)
+    {
+        using ComgateTestHost host = new(() => CannedResponses.Json(
+            HttpStatusCode.OK,
+            $$"""
+            [
+              {"typ":1},
+              {"typ":"3","Popis":"Secret label","E-mail plátce":"payer@example.com","Variabilní symbol plátce":"987654","{{key}}":{{wire}}}
+            ]
+            """));
+
+        ComgateException exception = await Assert.ThrowsAsync<ComgateException>(
+            () => host.Client.GetTransferDetailAsync(1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal($"ComGate returned Transfer row 1 (typ '3') with an invalid '{key}'.", exception.Message);
+        Assert.NotNull(exception.InnerException);
+        Assert.DoesNotContain("payer@example.com", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Secret label", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("987654", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InvalidTypThrows()
+    {
+        using ComgateTestHost host = new(() => CannedResponses.Json(HttpStatusCode.OK, """[{"typ":"fee"}]"""));
+
+        ComgateException exception = await Assert.ThrowsAsync<ComgateException>(
+            () => host.Client.GetTransferDetailAsync(1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal("ComGate returned Transfer row 0 (typ 'fee') with an invalid 'typ'.", exception.Message);
+    }
+
+    [Fact]
+    public async Task NonObjectRowThrowsWithIndex()
+    {
+        using ComgateTestHost host = new(() => CannedResponses.Json(HttpStatusCode.OK, """[{"typ":1},null]"""));
+
+        ComgateException exception = await Assert.ThrowsAsync<ComgateException>(
+            () => host.Client.GetTransferDetailAsync(1234567, TestContext.Current.CancellationToken));
+
+        Assert.Equal("ComGate returned Transfer row 1 as Null instead of an object.", exception.Message);
     }
 
     [Fact]
@@ -188,36 +305,7 @@ public sealed class TransferDetailTests
     {
         // As GET ?test=true answered on 2026-12-08: "ID ComGate" instead of the documented "ID Comgate", numbers as
         // strings and "-" for values a refund has none of.
-        using ComgateTestHost host = new(() => CannedResponses.Json(
-            HttpStatusCode.OK,
-            """
-            [
-              {
-                "typ": "2",
-                "Merchant": "123456",
-                "Datum založení": "2018-11-27 7:44:00",
-                "Datum zaplacení": "2018-12-04 12:56:00",
-                "Datum převodu": "2018-12-04",
-                "Měsíc fakturace": "201812",
-                "ID ComGate": "TYY7-ZCI2-YQDF",
-                "Metoda": "Platba kartou",
-                "Produkt": "Refundace ze dne 27.11.2018 07:44:40",
-                "Popis": "-",
-                "E-mail plátce": "payer@example.com",
-                "Variabilní symbol plátce": "-",
-                "Variabilní symbol převodu": "62533246",
-                "ID od klienta": "1518983018",
-                "Měna": "CZK",
-                "Potvrzená částka": "-280",
-                "Převedená částka": "-282",
-                "Poplatek celkem": "-2",
-                "Poplatek mezibankovní": "0",
-                "Poplatek asociace": "0",
-                "Poplatek zpracovatel": "0",
-                "Typ karty": null
-              }
-            ]
-            """));
+        using ComgateTestHost host = new(() => FixtureTests.Respond("TransferDetail", "refund-test-mode.json"));
 
         TransferPayment row = Assert.Single(await host.Client.GetTransferDetailAsync(
             1234567, TestContext.Current.CancellationToken));

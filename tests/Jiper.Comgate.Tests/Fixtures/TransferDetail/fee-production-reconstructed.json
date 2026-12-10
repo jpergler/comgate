@@ -1,0 +1,26 @@
+[
+  {
+    "typ": "3",
+    "Merchant": "123456",
+    "Datum založení": "2026-11-01 0:00:00",
+    "Datum zaplacení": null,
+    "Datum převodu": "2026-11-03",
+    "Měsíc fakturace": "202610",
+    "ID ComGate": null,
+    "Metoda": null,
+    "Produkt": "Poplatek - provoz brány 202610",
+    "Popis": null,
+    "E-mail plátce": null,
+    "Variabilní symbol plátce": null,
+    "Variabilní symbol převodu": "62533246",
+    "ID od klienta": null,
+    "Měna": "CZK",
+    "Potvrzená částka": "0",
+    "Převedená částka": "-490",
+    "Poplatek celkem": "-490",
+    "Poplatek mezibankovní": "0",
+    "Poplatek asociace": "0",
+    "Poplatek zpracovatel": "-490",
+    "Typ karty": null
+  }
+]

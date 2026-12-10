@@ -1,0 +1,26 @@
+[
+  {
+    "typ": "2",
+    "Merchant": "123456",
+    "Datum založení": "2018-11-27 7:44:00",
+    "Datum zaplacení": "2018-12-04 12:56:00",
+    "Datum převodu": "2018-12-04",
+    "Měsíc fakturace": "201812",
+    "ID ComGate": "TYY7-ZCI2-YQDF",
+    "Metoda": "Platba kartou",
+    "Produkt": "Refundace ze dne 27.11.2018 07:44:40",
+    "Popis": "-",
+    "E-mail plátce": "payer@example.com",
+    "Variabilní symbol plátce": "-",
+    "Variabilní symbol převodu": "62533246",
+    "ID od klienta": "1518983018",
+    "Měna": "CZK",
+    "Potvrzená částka": "-280",
+    "Převedená částka": "-282",
+    "Poplatek celkem": "-2",
+    "Poplatek mezibankovní": "0",
+    "Poplatek asociace": "0",
+    "Poplatek zpracovatel": "0",
+    "Typ karty": null
+  }
+]

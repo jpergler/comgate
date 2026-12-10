@@ -31,10 +31,8 @@ public sealed class TransferIntegrationTests
             transfers[0].TransferId, TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(payments);
-        Assert.All(payments, payment =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(payment.TransId));
-            Assert.False(string.IsNullOrWhiteSpace(payment.Merchant));
-        });
+        // Payment and refund rows have a Payment; fee rows don't.
+        Assert.All(payments.Where(payment => payment.Type is 1 or 2), payment =>
+            Assert.False(string.IsNullOrWhiteSpace(payment.TransId)));
     }
 }

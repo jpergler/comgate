@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Jiper.Comgate.Serialization;
@@ -18,6 +19,7 @@ namespace Jiper.Comgate.Serialization;
 [JsonSerializable(typeof(PosRefundBody))]
 [JsonSerializable(typeof(RefundBody))]
 [JsonSerializable(typeof(List<TransferResponse>))]
-[JsonSerializable(typeof(List<TransferPaymentResponse>))]
+[JsonSerializable(typeof(List<JsonElement>))]
+[JsonSerializable(typeof(TransferPaymentResponse))]
 [JsonSerializable(typeof(SingleTransferFileResponse))]
 internal sealed partial class ComgateJsonContext : JsonSerializerContext;
