@@ -379,15 +379,13 @@ Each run creates real Test-mode Payments (visible in the Client Portal); they st
 
 ### Contract tests against production
 
-Test mode answers with sample data that doesn't cover everything production sends (e.g. fee rows in the Transfer detail). The contract tests read the Transfers of the last 92 days in production mode and fail on any Transfer or row the client can't read. They call only GET endpoints, so they can't create or change anything. Run them before every release and whenever ComGate changes its API:
+Test mode answers with sample data that doesn't cover everything production sends (e.g. fee rows in the Transfer detail). The contract tests use the same credentials as the integration tests, but in production mode: they read the Transfers of the last 92 days and fail on any Transfer or row the client can't read. They call only GET endpoints, so they can't create or change anything. Run them before every release and whenever ComGate changes its API:
 
 ```sh
-dotnet user-secrets --project tests/Jiper.Comgate.Tests set ComgateProduction:Merchant <merchant-id>
-dotnet user-secrets --project tests/Jiper.Comgate.Tests set ComgateProduction:Secret <secret>
 dotnet test -- --filter-trait "Category=Contract"
 ```
 
-The environment variables `ComgateProduction__Merchant` and `ComgateProduction__Secret` work as well, and `ComgateProduction:Days` changes the range. Without production credentials the contract tests are skipped; CI doesn't set them.
+Without credentials they are skipped, like the integration tests.
 
 When a production response doesn't read, add it anonymised to `tests/Jiper.Comgate.Tests/Fixtures/` (see the README there) as a regression test before fixing the client.
 

@@ -11,31 +11,28 @@ namespace Jiper.Comgate.Tests.Contract;
 /// ComGate's documentation and what it really sends (SP-41, SP-77, SP-78), which Test mode's sample data doesn't show.
 /// </summary>
 /// <remarks>
-/// Opt-in: they run only with <c>ComgateProduction__Merchant</c> and <c>ComgateProduction__Secret</c> set and are
-/// skipped otherwise, including in CI. Run them before every release and whenever ComGate changes its API. They call
-/// only GET endpoints, so they can't create or change anything.
+/// They use the same credentials as the integration tests, in production mode, and are skipped without them. Run them
+/// before every release and whenever ComGate changes its API. They call only GET endpoints, so they can't create or
+/// change anything.
 /// </remarks>
 [Trait("Category", Category)]
 public sealed class TransferContractTests
 {
     public const string Category = "Contract";
 
-    private const int DefaultDays = 92;
+    private const int Days = 92;
 
     [Fact]
     public async Task EveryRecentTransferReads()
     {
         using IntegrationTestHost host = IntegrationTestHost.CreateProductionOrSkip();
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        int days = int.TryParse(IntegrationTestHost.ProductionSetting("Days"), CultureInfo.InvariantCulture, out int configured)
-            ? configured
-            : DefaultDays;
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         StringBuilder failures = new();
         Dictionary<int, int> rowsByType = [];
         int transferCount = 0;
-        for (DateOnly day = today.AddDays(-days); day <= today; day = day.AddDays(1))
+        for (DateOnly day = today.AddDays(-Days); day <= today; day = day.AddDays(1))
         {
             IReadOnlyList<Transfer> transfers;
             try
@@ -68,7 +65,7 @@ public sealed class TransferContractTests
         }
 
         TestContext.Current.TestOutputHelper?.WriteLine(
-            $"Read {transferCount} Transfers of the last {days} days; rows by typ: "
+            $"Read {transferCount} Transfers of the last {Days} days; rows by typ: "
             + string.Join(", ", rowsByType.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value}")));
         Assert.True(failures.Length == 0, "Some Transfers could not be read:\n" + failures);
     }
