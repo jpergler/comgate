@@ -17,7 +17,7 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
-      - run: dotnet test --no-build -c Release
+      - run: dotnet test --no-build -c Release -- --filter-not-trait "Category=Contract"
         env:
           Comgate__Merchant: ${{ secrets.COMGATE_MERCHANT }}
           Comgate__Secret: ${{ secrets.COMGATE_SECRET }}

@@ -4,11 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Jiper.Comgate.Tests.Integration;
 
 /// <summary>
-/// Seam D: the client registered with <c>AddComgate</c> and resolved from DI, talking to the real ComGate API in Test mode.
+/// Seam D: the client registered with <c>AddComgate</c> and resolved from DI, talking to the real ComGate API in Test
+/// mode, or in production mode for the read-only contract tests.
 /// </summary>
 /// <remarks>
 /// Credentials come from user secrets on this project or from the <c>Comgate__Merchant</c> and <c>Comgate__Secret</c>
-/// environment variables (which win). Test mode is always forced on, whatever the configuration says.
+/// environment variables (which win). Test mode is forced on, whatever the configuration says, except for the
+/// read-only contract tests, which use the same credentials in production mode.
 /// </remarks>
 internal sealed class IntegrationTestHost : IDisposable
 {
@@ -25,14 +27,14 @@ internal sealed class IntegrationTestHost : IDisposable
 
     private readonly ServiceProvider _provider;
 
-    private IntegrationTestHost()
+    private IntegrationTestHost(bool testMode)
     {
         ServiceCollection services = new();
         services.AddComgate(options =>
         {
             options.Merchant = Configuration["Merchant"]!;
             options.Secret = Configuration["Secret"]!;
-            options.TestMode = true;
+            options.TestMode = testMode;
         });
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
@@ -47,7 +49,17 @@ internal sealed class IntegrationTestHost : IDisposable
     public static IntegrationTestHost CreateOrSkip()
     {
         Assert.SkipUnless(IsConfigured, SkipReason);
-        return new IntegrationTestHost();
+        return new IntegrationTestHost(testMode: true);
+    }
+
+    /// <summary>
+    /// Creates a host in production mode, or reports the calling test as skipped when credentials are missing.
+    /// Use it only for GET operations.
+    /// </summary>
+    public static IntegrationTestHost CreateProductionOrSkip()
+    {
+        Assert.SkipUnless(IsConfigured, SkipReason);
+        return new IntegrationTestHost(testMode: false);
     }
 
     public void Dispose()

@@ -162,14 +162,19 @@ public interface IComgateClient
     Task<IReadOnlyList<Transfer>> GetTransferListAsync(DateOnly transferDate, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets the Payments in a Transfer (GET <c>/v2.0/singleTransfer/transferId/{transferId}.json</c>). In Test mode,
-    /// ComGate returns the detail of a predefined sample Transfer.
+    /// Gets the rows of a Transfer: its Payments, refunds and fees (GET
+    /// <c>/v2.0/singleTransfer/transferId/{transferId}.json</c>). In Test mode, ComGate returns the detail of a
+    /// predefined sample Transfer.
     /// </summary>
     /// <param name="transferId">ComGate's identifier of the Transfer, from <see cref="GetTransferListAsync"/>.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>One row per Payment in the Transfer, with Amounts in major units.</returns>
+    /// <returns>
+    /// One row per Payment, refund or fee in the Transfer, with Amounts in major units. Only
+    /// <see cref="TransferPayment.Type"/> is guaranteed; fee rows have no <see cref="TransferPayment.TransId"/>.
+    /// </returns>
     /// <exception cref="ComgateException">
-    /// ComGate rejected the request, answered with an error, or returned a row this library can't read.
+    /// ComGate rejected the request, answered with an error, or returned a row this library can't read; the message
+    /// names the row's index, its <c>typ</c> and the field.
     /// </exception>
     Task<IReadOnlyList<TransferPayment>> GetTransferDetailAsync(long transferId, CancellationToken cancellationToken = default);
 
