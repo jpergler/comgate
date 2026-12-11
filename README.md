@@ -385,7 +385,7 @@ Test mode answers with sample data that doesn't cover everything production send
 dotnet test -- --filter-trait "Category=Contract"
 ```
 
-Without credentials they are skipped, like the integration tests.
+Without credentials they are skipped, like the integration tests. CI leaves them out (`--filter-not-trait "Category=Contract"`), so they never run against production there even if the secrets are set.
 
 When a production response doesn't read, add it anonymised to `tests/Jiper.Comgate.Tests/Fixtures/` (see the README there) as a regression test before fixing the client.
 
