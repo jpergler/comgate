@@ -53,7 +53,7 @@ public sealed record InspectedNotification(
         }
         catch (FormatException exception)
         {
-            // The library's message names the field, never its value.
+            // The library's message has the field's name and the transId, never another value.
             parseError = exception.Message;
         }
 

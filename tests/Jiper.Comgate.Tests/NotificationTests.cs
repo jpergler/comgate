@@ -131,6 +131,25 @@ public sealed class NotificationTests
         Assert.Contains(field, exception.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void FormatErrorSaysWhichPayment()
+    {
+        FormatException exception = Assert.Throws<FormatException>(
+            () => ComgateNotification.ParseForm(FormBody.Replace("curr=CZK", "curr=XYZ", StringComparison.Ordinal)));
+
+        Assert.Contains("AB12-CD34-EF56", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("AB12%0AForged+log+line")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")]
+    public void FormatErrorLeavesOutInvalidTransId(string transId)
+    {
+        FormatException exception = Assert.Throws<FormatException>(() => ComgateNotification.ParseForm($"transId={transId}&status=PAID"));
+
+        Assert.DoesNotContain("transId", exception.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("test", "yes")]
     [InlineData("price", "10.00")]

@@ -122,6 +122,26 @@ public sealed class WebhookTests
         Assert.Equal(0, calls);
     }
 
+    [Theory]
+    [InlineData("wrong-secret", WebhookTestHost.DefaultMerchant, "PAID", "the secret doesn't match")]
+    [InlineData(WebhookTestHost.DefaultSecret, WebhookTestHost.SkMerchant, "PAID", "it is for merchant 300000, the account is 123456")]
+    [InlineData(WebhookTestHost.DefaultSecret, WebhookTestHost.DefaultMerchant, "", "has no 'status'")]
+    public async Task RejectionIsLoggedWithTransIdAndReasonButNoSecret(string secret, string merchant, string status, string reason)
+    {
+        await using WebhookTestHost host = await WebhookTestHost.StartAsync(
+            app => app.MapComgateWebhook(Path, static (_, _) => Task.CompletedTask));
+
+        string body = WebhookTestHost.NotificationJson(secret, merchant)
+            .Replace("\"PAID\"", $"\"{status}\"", StringComparison.Ordinal);
+        using HttpResponseMessage response = await host.PostAsync(Path, body, "application/json");
+
+        string message = Assert.Single(host.Log.Messages);
+        Assert.StartsWith("Warning: ", message, StringComparison.Ordinal);
+        Assert.Contains(CannedResponses.TransId, message, StringComparison.Ordinal);
+        Assert.Contains(reason, message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task OnlyPostIsMapped()
     {
