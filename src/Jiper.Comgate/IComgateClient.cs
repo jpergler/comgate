@@ -29,11 +29,14 @@ public interface IComgateClient
     /// </summary>
     /// <param name="transId">ComGate's identifier of the Payment, e.g. <c>AB12-CD34-EF56</c>.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>The Payment, with Amounts in major units.</returns>
+    /// <returns>
+    /// The Payment, with Amounts in major units. A status this library doesn't know is <see langword="null"/>, with the
+    /// original in <see cref="PaymentStatusResult.RawStatus"/>.
+    /// </returns>
     /// <exception cref="ArgumentException"><paramref name="transId"/> is null, empty or white space. Nothing was sent.</exception>
     /// <exception cref="ComgateException">
     /// ComGate rejected the request (for example, the Payment doesn't exist), answered with an error,
-    /// or returned a status this library can't read.
+    /// or returned a response this library can't read.
     /// </exception>
     Task<PaymentStatusResult> GetPaymentStatusAsync(string transId, CancellationToken cancellationToken = default);
 

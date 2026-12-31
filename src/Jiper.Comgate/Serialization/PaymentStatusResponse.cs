@@ -18,7 +18,7 @@ internal sealed class PaymentStatusResponse : ComgateResponse
     [JsonPropertyName("name")] public string? Name { get; set; }
     [JsonPropertyName("phone")] public string? Phone { get; set; }
     [JsonPropertyName("transId")] public string? TransId { get; set; }
-    [JsonPropertyName("status")] public PaymentStatus? Status { get; set; }
+    [JsonPropertyName("status")] public string? RawStatus { get; set; }
     [JsonPropertyName("payerName")] public string? PayerName { get; set; }
     [JsonPropertyName("payerAcc")] public string? PayerAcc { get; set; }
     [JsonPropertyName("fee"), JsonConverter(typeof(MinorUnitsConverter))] public decimal? Fee { get; set; }
@@ -34,7 +34,7 @@ internal sealed class PaymentStatusResponse : ComgateResponse
     /// </summary>
     public PaymentStatusResult? ToResult()
     {
-        if (string.IsNullOrEmpty(TransId) || Status is not { } status || Test is not { } test
+        if (string.IsNullOrEmpty(TransId) || string.IsNullOrEmpty(RawStatus) || Test is not { } test
             || Price is not { } price || Currency is not { } currency || Label is null || RefId is null)
         {
             return null;
@@ -45,7 +45,8 @@ internal sealed class PaymentStatusResponse : ComgateResponse
         return new PaymentStatusResult
         {
             TransId = TransId,
-            Status = status,
+            Status = ComgateEnumConverter<PaymentStatus>.TryFromWireValue(RawStatus, out PaymentStatus status) ? status : null,
+            RawStatus = RawStatus,
             IsTest = test,
             Amount = price,
             Currency = currency,

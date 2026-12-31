@@ -11,8 +11,13 @@ public sealed record PaymentStatusResult
     /// <summary>ComGate's identifier of the Payment, e.g. <c>AB12-CD34-EF56</c> (<c>transId</c>).</summary>
     public required string TransId { get; init; }
 
-    /// <summary>The Payment's status (<c>status</c>).</summary>
-    public required PaymentStatus Status { get; init; }
+    /// <summary>
+    /// The Payment's status (<c>status</c>), or <see langword="null"/> for a value this library doesn't know.
+    /// </summary>
+    public PaymentStatus? Status { get; init; }
+
+    /// <summary>The status exactly as ComGate sent it (<c>status</c>).</summary>
+    public required string RawStatus { get; init; }
 
     /// <summary>Whether the Payment was created in Test mode (<c>test</c>).</summary>
     public required bool IsTest { get; init; }

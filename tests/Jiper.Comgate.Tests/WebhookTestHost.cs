@@ -11,8 +11,10 @@ namespace Jiper.Comgate.Tests;
 /// </summary>
 internal sealed class WebhookTestHost : IAsyncDisposable
 {
+    public const string DefaultMerchant = "123456";
     public const string DefaultSecret = "default-secret";
     public const string SkKey = "sk";
+    public const string SkMerchant = "300000";
     public const string SkSecret = "sk-secret";
 
     private readonly WebApplication _app;
@@ -38,14 +40,14 @@ internal sealed class WebhookTestHost : IAsyncDisposable
         WebhookTestHost? host = null;
         builder.Services.AddComgate(static options =>
             {
-                options.Merchant = "100000";
+                options.Merchant = DefaultMerchant;
                 options.Secret = DefaultSecret;
                 options.TestMode = true;
             })
             .ConfigurePrimaryHttpMessageHandler(() => host!.DefaultHandler);
         builder.Services.AddComgate(SkKey, static options =>
             {
-                options.Merchant = "300000";
+                options.Merchant = SkMerchant;
                 options.Secret = SkSecret;
                 options.TestMode = true;
             })
@@ -60,9 +62,9 @@ internal sealed class WebhookTestHost : IAsyncDisposable
         return host;
     }
 
-    public Task<HttpResponseMessage> PostJsonAsync(string path, string secret = DefaultSecret)
+    public Task<HttpResponseMessage> PostJsonAsync(string path, string secret = DefaultSecret, string merchant = DefaultMerchant)
     {
-        return PostAsync(path, NotificationJson(secret), "application/json");
+        return PostAsync(path, NotificationJson(secret, merchant), "application/json");
     }
 
     public Task<HttpResponseMessage> PostAsync(string path, string body, string? contentType)
@@ -72,10 +74,10 @@ internal sealed class WebhookTestHost : IAsyncDisposable
         return Client.PostAsync(path, content, TestContext.Current.CancellationToken);
     }
 
-    public static string NotificationJson(string secret)
+    public static string NotificationJson(string secret, string merchant = DefaultMerchant)
     {
         return $$"""
-            {"transId":"{{CannedResponses.TransId}}","merchant":"123456","test":"false","price":"10000","curr":"CZK",
+            {"transId":"{{CannedResponses.TransId}}","merchant":"{{merchant}}","test":"false","price":"10000","curr":"CZK",
              "label":"Beatles - Help","refId":"2010102600","method":"CARD","email":"info@customer.com",
              "secret":"{{secret}}","status":"PAID"}
             """;
@@ -83,7 +85,7 @@ internal sealed class WebhookTestHost : IAsyncDisposable
 
     public static string NotificationForm(string secret)
     {
-        return $"transId={CannedResponses.TransId}&merchant=123456&test=false&price=10000&curr=CZK&label=Beatles+-+Help"
+        return $"transId={CannedResponses.TransId}&merchant={DefaultMerchant}&test=false&price=10000&curr=CZK&label=Beatles+-+Help"
             + $"&refId=2010102600&method=CARD&email=info%40customer.com&secret={Uri.EscapeDataString(secret)}&status=PAID";
     }
 

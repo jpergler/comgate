@@ -37,6 +37,28 @@ public sealed class FixtureTests
         Assert.NotEmpty(rows);
     }
 
+    [Fact]
+    public void NotificationReads()
+    {
+        string body = File.ReadAllText(Path.Combine(Directory("Notification"), "paid-test-mode.json"));
+
+        ComgateNotification notification = ComgateNotification.Parse(body, "application/json");
+
+        Assert.Equal("AB12-CD34-EF56", notification.TransId);
+        Assert.Equal("123456", notification.Merchant);
+        Assert.Equal(PaymentStatus.Paid, notification.Status);
+        Assert.True(notification.IsTest);
+        Assert.Equal(11m, notification.Amount);
+        Assert.Equal(Currency.CZK, notification.Currency);
+        Assert.Equal(new PaymentMethod("APPLEPAY"), notification.Method);
+        Assert.Equal("jan.novak@example.com", notification.Email);
+        Assert.Equal("Jan Novák", notification.PayerFullName);
+        Assert.Equal("0123456789", notification.VariableSymbol);
+        Assert.Null(notification.ProductName);
+        Assert.Null(notification.ErrorReason);
+        Assert.True(notification.VerifySecret(new ComgateOptions { Secret = "gx4q8OV3TJt6noJnfhjqJKyX3Z6Ych0y" }));
+    }
+
     /// <summary>Reads a fixture as the body of a 200 response.</summary>
     public static HttpResponseMessage Respond(string endpoint, string fixture)
     {

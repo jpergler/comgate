@@ -79,6 +79,30 @@ public sealed class WebhookTests
     }
 
     [Theory]
+    [InlineData(Path, WebhookTestHost.DefaultSecret, WebhookTestHost.SkMerchant)]
+    [InlineData(SkPath, WebhookTestHost.SkSecret, WebhookTestHost.DefaultMerchant)]
+    public async Task AnotherMerchantGets401WithoutInvokingHandler(string path, string secret, string merchant)
+    {
+        int calls = 0;
+        Task Handler(ComgateNotification notification, CancellationToken cancellationToken)
+        {
+            calls++;
+            return Task.CompletedTask;
+        }
+
+        await using WebhookTestHost host = await WebhookTestHost.StartAsync(app =>
+        {
+            app.MapComgateWebhook(Path, Handler);
+            app.MapComgateWebhook(SkPath, WebhookTestHost.SkKey, Handler);
+        });
+
+        using HttpResponseMessage response = await host.PostJsonAsync(path, secret, merchant);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(0, calls);
+    }
+
+    [Theory]
     [InlineData("", null)]
     [InlineData("not json", "application/json")]
     [InlineData("{\"transId\":\"AB12-CD34-EF56\"}", "application/json")]
@@ -121,7 +145,7 @@ public sealed class WebhookTests
     [Fact]
     public async Task HandlerTakesDefaultClientToRecheckStatus()
     {
-        List<PaymentStatus> statuses = [];
+        List<PaymentStatus?> statuses = [];
         await using WebhookTestHost host = await WebhookTestHost.StartAsync(app => app.MapComgateWebhook(
             Path,
             async (notification, comgate, cancellationToken) =>
@@ -173,7 +197,7 @@ public sealed class WebhookTests
             }));
 
         using HttpResponseMessage defaultSecret = await host.PostJsonAsync(SkPath, WebhookTestHost.DefaultSecret);
-        using HttpResponseMessage skSecret = await host.PostJsonAsync(SkPath, WebhookTestHost.SkSecret);
+        using HttpResponseMessage skSecret = await host.PostJsonAsync(SkPath, WebhookTestHost.SkSecret, WebhookTestHost.SkMerchant);
 
         Assert.Equal(HttpStatusCode.Unauthorized, defaultSecret.StatusCode);
         Assert.Equal(HttpStatusCode.OK, skSecret.StatusCode);
@@ -196,7 +220,7 @@ public sealed class WebhookTests
                 await comgate.GetPaymentStatusAsync(notification.TransId, cancellationToken);
             }));
 
-        using HttpResponseMessage response = await host.PostJsonAsync(SkPath, WebhookTestHost.SkSecret);
+        using HttpResponseMessage response = await host.PostJsonAsync(SkPath, WebhookTestHost.SkSecret, WebhookTestHost.SkMerchant);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Single(GetRecorder(host).Calls);
@@ -223,7 +247,7 @@ public sealed class WebhookTests
         });
 
         using HttpResponseMessage toDefault = await host.PostJsonAsync(Path, WebhookTestHost.DefaultSecret);
-        using HttpResponseMessage toSk = await host.PostJsonAsync(SkPath, WebhookTestHost.SkSecret);
+        using HttpResponseMessage toSk = await host.PostJsonAsync(SkPath, WebhookTestHost.SkSecret, WebhookTestHost.SkMerchant);
         using HttpResponseMessage skToDefault = await host.PostJsonAsync(Path, WebhookTestHost.SkSecret);
 
         Assert.Equal(HttpStatusCode.OK, toDefault.StatusCode);

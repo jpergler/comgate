@@ -57,6 +57,7 @@ public sealed class GetPaymentStatusTests
             {
                 TransId = CannedResponses.TransId,
                 Status = PaymentStatus.Paid,
+                RawStatus = "PAID",
                 IsTest = false,
                 Amount = 100.50m,
                 Currency = Currency.CZK,
@@ -138,17 +139,30 @@ public sealed class GetPaymentStatusTests
             CannedResponses.TransId, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, result.Status);
+        Assert.Equal(wire, result.RawStatus);
     }
 
     [Fact]
-    public async Task UnknownStatusThrows()
+    public async Task UnknownStatusKeepsRawValue()
     {
         using ComgateTestHost host = new(() => CannedResponses.PaymentStatus(status: "REFUNDED"));
+
+        PaymentStatusResult result = await host.Client.GetPaymentStatusAsync(
+            CannedResponses.TransId, TestContext.Current.CancellationToken);
+
+        Assert.Null(result.Status);
+        Assert.Equal("REFUNDED", result.RawStatus);
+    }
+
+    [Fact]
+    public async Task MissingStatusThrows()
+    {
+        using ComgateTestHost host = new(() => CannedResponses.PaymentStatus(status: ""));
 
         ComgateException exception = await Assert.ThrowsAsync<ComgateException>(
             () => host.Client.GetPaymentStatusAsync(CannedResponses.TransId, TestContext.Current.CancellationToken));
 
-        Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
+        Assert.Contains("status", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]

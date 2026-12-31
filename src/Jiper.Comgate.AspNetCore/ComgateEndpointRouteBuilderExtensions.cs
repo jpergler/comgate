@@ -16,8 +16,8 @@ namespace Microsoft.AspNetCore.Builder;
 /// <remarks>
 /// <para>
 /// The Webhook answers a <c>POST</c> to the pattern. It reads the raw body, JSON or form-urlencoded, and parses the
-/// Notification; a malformed body gets <c>400</c>. It then verifies the echoed secret against the account's
-/// <see cref="ComgateOptions"/>; a mismatch gets <c>401</c>. Only then it runs the handler, and answers <c>200</c>
+/// Notification; a malformed body gets <c>400</c>. It then verifies the echoed secret and the merchant
+/// against the account's <see cref="ComgateOptions"/>; a mismatch gets <c>401</c>. Only then it runs the handler, and answers <c>200</c>
 /// when the handler completes. An exception from the handler propagates, so ComGate gets a failure and retries:
 /// handle each <see cref="ComgateNotification.TransId"/> idempotently.
 /// </para>
@@ -36,7 +36,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <summary>Maps a Webhook for the default ComGate account.</summary>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/notification</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook(
         this IEndpointRouteBuilder endpoints,
@@ -51,7 +51,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <summary>Maps a Webhook for the default ComGate account, passing the handler the default client.</summary>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/notification</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook(
         this IEndpointRouteBuilder endpoints,
@@ -65,7 +65,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <typeparam name="TService">The service the handler takes, resolved from the request's services.</typeparam>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/notification</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook<TService>(
         this IEndpointRouteBuilder endpoints,
@@ -81,7 +81,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <typeparam name="TService2">The second service the handler takes, resolved from the request's services.</typeparam>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/notification</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook<TService1, TService2>(
         this IEndpointRouteBuilder endpoints,
@@ -97,7 +97,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/sk/notification</c>.</param>
     /// <param name="key">The key the account was registered under with <c>AddComgate(key, …)</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook(
         this IEndpointRouteBuilder endpoints,
@@ -115,7 +115,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/sk/notification</c>.</param>
     /// <param name="key">The key the account was registered under with <c>AddComgate(key, …)</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook(
         this IEndpointRouteBuilder endpoints,
@@ -133,7 +133,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/sk/notification</c>.</param>
     /// <param name="key">The key the account was registered under with <c>AddComgate(key, …)</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook<TService>(
         this IEndpointRouteBuilder endpoints,
@@ -157,7 +157,7 @@ public static class ComgateEndpointRouteBuilderExtensions
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The route pattern, e.g. <c>/comgate/sk/notification</c>.</param>
     /// <param name="key">The key the account was registered under with <c>AddComgate(key, …)</c>.</param>
-    /// <param name="handler">Runs for each Notification whose secret matches.</param>
+    /// <param name="handler">Runs for each Notification whose secret and merchant match.</param>
     /// <returns>The endpoint convention builder, for further configuration.</returns>
     public static IEndpointConventionBuilder MapComgateWebhook<TService1, TService2>(
         this IEndpointRouteBuilder endpoints,

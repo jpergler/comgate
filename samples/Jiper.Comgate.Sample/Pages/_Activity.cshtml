@@ -38,10 +38,10 @@ else
     InspectedNotification notification = received.Notification;
     string outcome = received.ResponseStatusCode switch
     {
-        200 => "accepted: the secret matches and the status was checked with ComGate",
+        200 => "accepted: the secret and the merchant match and the status was checked with ComGate",
         400 => "rejected: the library can't read it",
-        401 => "rejected: the secret doesn't match",
-        500 => "failed: the secret matches, but the status check failed",
+        401 => "rejected: the secret or the merchant doesn't match",
+        500 => "failed: the secret and the merchant match, but the status check failed",
         _ => "",
     };
     <article>

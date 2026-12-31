@@ -97,7 +97,7 @@ internal static class NotificationFields
             PayerId = Optional(fields, "payerId"),
             Email = Optional(fields, "email"),
             Phone = Optional(fields, "phone"),
-            PayerFullName = Optional(fields, "fullName"),
+            PayerFullName = Optional(fields, "full_name"),
             ProductName = Optional(fields, "name"),
             Account = Optional(fields, "account"),
             VariableSymbol = Optional(fields, "vs"),

@@ -6,7 +6,7 @@ namespace Jiper.Comgate.Sample;
 internal sealed record SamplePayment(string TransId, string RefId, Uri Redirect, DateTimeOffset CreatedAt);
 
 /// <summary>The Payment status ComGate gave when asked.</summary>
-internal sealed record CheckedStatus(PaymentStatus Status, DateTimeOffset CheckedAt);
+internal sealed record CheckedStatus(string Status, DateTimeOffset CheckedAt);
 
 /// <summary>A request to the Webhook and the answer to it.</summary>
 internal sealed record ReceivedNotification(
@@ -47,7 +47,7 @@ internal sealed class SampleStore
     {
         lock (_lock)
         {
-            _statuses[result.TransId] = new CheckedStatus(result.Status, DateTimeOffset.Now);
+            _statuses[result.TransId] = new CheckedStatus(result.RawStatus, DateTimeOffset.Now);
         }
     }
 

@@ -64,7 +64,7 @@ public sealed record ComgateNotification
     /// <summary>The payer's phone number (<c>phone</c>).</summary>
     public string? Phone { get; init; }
 
-    /// <summary>The payer's full name (<c>fullName</c>).</summary>
+    /// <summary>The payer's full name (<c>full_name</c>).</summary>
     public string? PayerFullName { get; init; }
 
     /// <summary>The product identifier given when the Payment was created (<c>name</c>).</summary>
