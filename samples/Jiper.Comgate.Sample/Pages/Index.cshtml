@@ -1,0 +1,83 @@
+@page
+@model IndexModel
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>Jiper.Comgate sample</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { font: 15px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+        h2 { margin-top: 2.5rem; }
+        section { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { text-align: left; padding: .3rem .8rem .3rem 0; border-bottom: 1px solid #8884; vertical-align: top; }
+        label { display: inline-block; margin: 0 1rem .5rem 0; }
+        label input { display: block; }
+        input, button { font: inherit; padding: .25rem .6rem; }
+        form { display: inline; }
+        code { overflow-wrap: anywhere; }
+        article { border: 1px solid #8886; border-radius: .5rem; padding: .8rem 1rem; margin: 1rem 0; }
+        .alert { border-left: 4px solid #c60; padding: .4rem .8rem; background: #c601; }
+        .unread { font-weight: 600; color: #c60; }
+        .muted { opacity: .7; }
+    </style>
+</head>
+<body>
+    <h1>Jiper.Comgate sample</h1>
+    <p>Merchant <code>@Model.Merchant</code>, <strong>Test mode</strong>. No money moves.</p>
+    @if (Model.Message is not null)
+    {
+        <p class="alert" role="alert">@Model.Message</p>
+    }
+
+    <h2>1. Open a tunnel</h2>
+    <p>ComGate needs a public address to send Notifications to. Only the Webhook and the return page are reachable through it.</p>
+    <form method="post">
+        <button asp-page-handler="StartTunnel">Start Cloudflare tunnel</button>
+        <button asp-page-handler="StopTunnel">Stop</button>
+    </form>
+
+    <div id="portal-urls" data-live><partial name="_PortalUrls" model="Model" /></div>
+
+    <h2>3. Create a test Payment</h2>
+    <form method="post" asp-page-handler="Create">
+        <label>Amount (CZK) <input asp-for="Amount" type="number" min="1" max="10000" step="1"></label>
+        <label>Email <input asp-for="Email"></label>
+        <label>Full name <input asp-for="FullName"></label>
+        <button>Create test Payment</button>
+        <div asp-validation-summary="All"></div>
+    </form>
+
+    <div id="activity" data-live><partial name="_Activity" model="Model" /></div>
+
+    <script>
+        // Reloads the page in the background and swaps the parts that change on their own.
+        // The antiforgery token differs in every response, so it is left out of the comparison.
+        const content = part => part.innerHTML.replace(/<input name="__RequestVerificationToken"[^>]*>/g, "");
+        const shown = new Map([...document.querySelectorAll("[data-live]")].map(part => [part, content(part)]));
+        setInterval(async () => {
+            try {
+                const response = await fetch("/");
+                if (!response.ok) return;
+                const page = new DOMParser().parseFromString(await response.text(), "text/html");
+                for (const [part, old] of shown) {
+                    const fresh = page.getElementById(part.id);
+                    if (content(fresh) !== old) {
+                        shown.set(part, content(fresh));
+                        part.innerHTML = fresh.innerHTML;
+                    }
+                }
+            } catch { /* The app is restarting. */ }
+        }, 2000);
+        document.addEventListener("click", async e => {
+            const button = e.target.closest("[data-copy]");
+            if (!button) return;
+            await navigator.clipboard.writeText(button.dataset.copy);
+            button.textContent = "Copied";
+            setTimeout(() => button.textContent = "Copy", 1500);
+        });
+    </script>
+</body>
+</html>

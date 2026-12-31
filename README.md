@@ -389,6 +389,10 @@ Without credentials they are skipped, like the integration tests. CI leaves them
 
 When a production response doesn't read, add it anonymised to `tests/Jiper.Comgate.Tests/Fixtures/` (see the README there) as a regression test before fixing the client.
 
+### Sample app
+
+[`samples/Jiper.Comgate.Sample`](https://github.com/jpergler/comgate/tree/main/samples/Jiper.Comgate.Sample) creates a test Payment, receives its Notification through a Cloudflare tunnel and shows what ComGate really sent. Use it to check the Webhook against the real ComGate.
+
 ## Releasing
 
 Push a tag `v<version>` (e.g. `v0.1.0-preview.1`); the release workflow packs and publishes to nuget.org. The version comes from the tag (MinVer).
