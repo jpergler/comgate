@@ -1,10 +1,11 @@
 # Response fixtures
 
-Response bodies of ComGate's read-only endpoints, kept exactly as ComGate sent them except for personal data. Every
+Response bodies of ComGate's read-only endpoints and bodies of its Notifications, kept exactly as ComGate sent them except for personal data. Every
 file here is read by `FixtureTests`, so a fixture that the client can't read fails the build.
 
 - `TransferList/` — bodies of GET `/v2.0/transferList/date/{date}.json`.
 - `TransferDetail/` — bodies of GET `/v2.0/singleTransfer/transferId/{transferId}.json`.
+- `Notification/` — bodies ComGate posts to the Webhook. `samples/Jiper.Comgate.Sample` captures and anonymises them.
 
 ## Adding a fixture
 
@@ -25,4 +26,5 @@ client:
 | `TransferDetail/payment-documented.json` | The sample in ComGate's API documentation (`docs/comgate/openapi-v2.yaml`). |
 | `TransferDetail/refund-test-mode.json` | GET `?test=true`, 2026-12-08 (SP-77). |
 | `TransferDetail/fee-production-reconstructed.json` | Reconstructed from the production fee row reported in SP-78 (`"ID ComGate": null`, `"Produkt": "Poplatek - provoz brány 202610"`); the other values are assumed. Replace with the anonymised production response. |
+| `Notification/paid-test-mode.json` | Notification of a v2.0 Payment paid with Apple Pay in Test mode, 2026-12-31 (SP-129). |
 | `TransferList/documented.json` | The sample in ComGate's API documentation. |

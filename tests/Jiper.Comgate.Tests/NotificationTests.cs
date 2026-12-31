@@ -15,12 +15,12 @@ public sealed class NotificationTests
     private const string JsonBody = """
         {"transId":"AB12-CD34-EF56","merchant":"123456","test":"false","price":"10000","curr":"CZK",
          "label":"Beatles - Help","refId":"2010102600","method":"CARD","email":"info@customer.com",
-         "fullName":"Jan Novak","secret":"gx4q8OV3TJt6noJnfhjqJKyX3Z6Ych0y","status":"PAID"}
+         "full_name":"Jan Novak","secret":"gx4q8OV3TJt6noJnfhjqJKyX3Z6Ych0y","status":"PAID"}
         """;
 
     private const string FormBody =
         "transId=AB12-CD34-EF56&merchant=123456&test=false&price=10000&curr=CZK&label=Beatles+-+Help"
-        + "&refId=2010102600&method=CARD&email=info%40customer.com&fullName=Jan%20Novak"
+        + "&refId=2010102600&method=CARD&email=info%40customer.com&full_name=Jan%20Novak"
         + "&secret=gx4q8OV3TJt6noJnfhjqJKyX3Z6Ych0y&status=PAID";
 
     private static readonly ComgateOptions Account = new() { Merchant = "123456", Secret = Secret, TestMode = false };

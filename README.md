@@ -131,6 +131,9 @@ switch (status.Status)
     case PaymentStatus.Pending:
     case PaymentStatus.Authorized:
         break;
+    case null:
+        // A status this library doesn't know; status.RawStatus has the original.
+        break;
 }
 ```
 
@@ -251,7 +254,7 @@ GatewayConfigurationResult config = await comgate.UpdateConfigurationAsync(new G
 
 ## Webhook
 
-ComGate sends a Notification to your Webhook when a Payment's status changes: JSON for v2.0 Payments, form-urlencoded for v1.0-style ones. In ASP.NET Core, map the Webhook with `Jiper.Comgate.AspNetCore`. It parses the body, verifies the echoed secret against the account's options, and then calls your handler with the account's `IComgateClient`:
+ComGate sends a Notification to your Webhook when a Payment's status changes: JSON for v2.0 Payments, form-urlencoded for v1.0-style ones. In ASP.NET Core, map the Webhook with `Jiper.Comgate.AspNetCore`. It parses the body, verifies the echoed secret and the merchant against the account's options, and then calls your handler with the account's `IComgateClient`:
 
 ```csharp
 app.MapComgateWebhook("/comgate/notification", async (notification, comgate, cancellationToken) =>
@@ -277,13 +280,20 @@ app.MapComgateWebhook("/comgate/notification", async (ComgateNotification notifi
 });
 ```
 
-The Webhook answers a POST: `400` for a malformed body, `401` for a wrong secret (the handler isn't invoked for either), and `200` once the handler completes. An exception from the handler propagates, so ComGate redelivers. It binds nothing by reflection, so it is trimming- and native AOT-safe. Set the Webhook's URL in the Client Portal or with `GatewayConfiguration.NotificationUrl`.
+The Webhook answers a POST: `400` for a malformed body, `401` for a wrong secret or another merchant (the handler isn't invoked for either), and `200` once the handler completes. An exception from the handler propagates, so ComGate redelivers. It binds nothing by reflection, so it is trimming- and native AOT-safe. Set the Webhook's URL in the Client Portal or with `GatewayConfiguration.NotificationUrl`.
+
+The handler can also pass just the `TransId` to your own service. The library's types then stay in this one place, and the rest of the app doesn't depend on them:
+
+```csharp
+app.MapComgateWebhook("/comgate/notification", (ComgateNotification notification, IPaymentUpdates payments, CancellationToken cancellationToken) =>
+    payments.CheckAsync(notification.TransId, cancellationToken)); // asks ComGate for the status and stores it
+```
 
 Outside ASP.NET Core, parse the raw body and verify the echoed secret (compared in constant time) against the account's options:
 
 ```csharp
 ComgateNotification notification = ComgateNotification.Parse(rawBody, contentType); // FormatException if malformed
-if (!notification.VerifySecret(options))  // IOptions<ComgateOptions>.Value, or IOptionsMonitor<ComgateOptions>.Get("sk")
+if (!notification.VerifySecret(options) || notification.Merchant != options.Merchant)  // IOptions<ComgateOptions>.Value, or IOptionsMonitor<ComgateOptions>.Get("sk")
 {
     return 401;
 }

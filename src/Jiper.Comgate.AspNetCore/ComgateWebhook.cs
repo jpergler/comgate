@@ -11,7 +11,8 @@ using Microsoft.Net.Http.Headers;
 namespace Jiper.Comgate.AspNetCore;
 
 /// <summary>
-/// The request pipeline of a Webhook: read the raw body, parse the Notification, verify its secret, run the handler.
+/// The request pipeline of a Webhook: read the raw body, parse the Notification, verify its secret and
+/// merchant, run the handler.
 /// </summary>
 internal static partial class ComgateWebhook
 {
@@ -49,6 +50,14 @@ internal static partial class ComgateWebhook
                 return;
             }
 
+            // Not a security check, the secret already is one: it catches a Webhook configured for another account.
+            if (!string.Equals(notification.Merchant, account.Merchant, StringComparison.Ordinal))
+            {
+                LogMerchantMismatch(logger, notification.TransId, notification.Merchant, account.Merchant);
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
             await handler(notification, services, context.RequestAborted).ConfigureAwait(false);
             context.Response.StatusCode = StatusCodes.Status200OK;
         };
@@ -80,4 +89,7 @@ internal static partial class ComgateWebhook
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected the ComGate Notification for {TransId} with 401: the secret doesn't match the account")]
     private static partial void LogSecretMismatch(ILogger logger, string transId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected the ComGate Notification for {TransId} with 401: it is for merchant {Merchant}, the account is {ExpectedMerchant}")]
+    private static partial void LogMerchantMismatch(ILogger logger, string transId, string merchant, string expectedMerchant);
 }
