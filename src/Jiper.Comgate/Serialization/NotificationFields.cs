@@ -9,8 +9,8 @@ namespace Jiper.Comgate.Serialization;
 /// Reads the string fields of a Notification body and converts them to a <see cref="ComgateNotification"/>.
 /// </summary>
 /// <remarks>
-/// The body contains the merchant's secret, so no exception thrown here carries a field value or an inner
-/// exception whose message could quote the body.
+/// The body contains the merchant's secret, so no exception thrown here carries a field value other than the
+/// <c>transId</c>, or an inner exception whose message could quote the body.
 /// </remarks>
 internal static class NotificationFields
 {
@@ -71,6 +71,18 @@ internal static class NotificationFields
 
     public static ComgateNotification ToNotification(Dictionary<string, string> fields)
     {
+        try
+        {
+            return Map(fields);
+        }
+        catch (FormatException exception) when (Optional(fields, "transId") is { } transId && IsTransId(transId))
+        {
+            throw new FormatException($"{exception.Message} (transId {transId})");
+        }
+    }
+
+    private static ComgateNotification Map(Dictionary<string, string> fields)
+    {
         string rawStatus = Required(fields, "status");
         string? errorReason = Optional(fields, "paymentErrorReason");
         return new ComgateNotification
@@ -105,6 +117,15 @@ internal static class NotificationFields
             RawErrorReason = errorReason,
             Secret = Optional(fields, "secret"),
         };
+    }
+
+    /// <summary>
+    /// Whether a value looks like ComGate's identifier (<c>AB12-CD34-EF56</c>). The sender isn't verified yet, so
+    /// anything else, such as a line break or a long text, stays out of the message and the logs.
+    /// </summary>
+    private static bool IsTransId(string value)
+    {
+        return value.Length <= 50 && value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-');
     }
 
     private static string Decode(string value)

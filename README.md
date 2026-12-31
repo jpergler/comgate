@@ -280,7 +280,23 @@ app.MapComgateWebhook("/comgate/notification", async (ComgateNotification notifi
 });
 ```
 
-The Webhook answers a POST: `400` for a malformed body, `401` for a wrong secret or another merchant (the handler isn't invoked for either), and `200` once the handler completes. An exception from the handler propagates, so ComGate redelivers. It binds nothing by reflection, so it is trimming- and native AOT-safe. Set the Webhook's URL in the Client Portal or with `GatewayConfiguration.NotificationUrl`.
+The Webhook answers a POST: `400` for a malformed body, `401` for a wrong secret or another merchant (the handler isn't invoked for either), and `200` once the handler completes. An exception from the handler propagates, so ComGate gets `500` and redelivers. It binds nothing by reflection, so it is trimming- and native AOT-safe. Set the Webhook's URL in the Client Portal or with `GatewayConfiguration.NotificationUrl`.
+
+#### Rejected Notifications
+
+Your handler doesn't run for a rejected Notification, so the log is the only trace of it. The Webhook logs each one as a warning in the category `Jiper.Comgate.AspNetCore.ComgateWebhook`, with the `transId` and the reason, and never with the secret:
+
+| Answer | Reason in the log |
+|---|---|
+| `400` | The field that is missing or can't be read. The `transId` is there only when the body has a readable one. |
+| `401` | The secret doesn't match the account. |
+| `401` | The Notification is for another merchant, with both merchants. |
+
+#### Redelivery
+
+[According to ComGate](https://apidoc.comgate.cz/push-notifikace/), a Notification counts as received when the answer is 200, 201, 202, 204 or 205. After any other answer, whatever the code, ComGate sends it again, up to 1000 times, and only when all attempts fail does it e-mail the merchant's contact.
+
+So a genuine Notification answered with `401`, for example after the API password changed and `ComgateOptions.Secret` didn't, isn't lost: it comes again and passes once the secret is right. Watch the warnings above to learn about it early; ComGate's e-mail comes late.
 
 The handler can also pass just the `TransId` to your own service. The library's types then stay in this one place, and the rest of the app doesn't depend on them:
 

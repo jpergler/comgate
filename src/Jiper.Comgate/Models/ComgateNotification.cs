@@ -100,8 +100,8 @@ public sealed record ComgateNotification
     /// <returns>The Notification. Its secret is not verified yet; call <see cref="VerifySecret"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="FormatException">
-    /// The body is malformed, or a required field is missing or can't be read. The message names the field,
-    /// never its value.
+    /// The body is malformed, or a required field is missing or can't be read. The message names the field
+    /// and the <c>transId</c> when the body has one, never another value.
     /// </exception>
     public static ComgateNotification Parse(string body, string? contentType = null)
     {
@@ -134,7 +134,7 @@ public sealed record ComgateNotification
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="FormatException">
     /// The body is not a JSON object, or a required field is missing or can't be read. The message names the
-    /// field, never its value.
+    /// field and the <c>transId</c> when the body has one, never another value.
     /// </exception>
     public static ComgateNotification ParseJson(string body)
     {
@@ -150,7 +150,8 @@ public sealed record ComgateNotification
     /// <returns>The Notification. Its secret is not verified yet; call <see cref="VerifySecret"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="FormatException">
-    /// A required field is missing or can't be read. The message names the field, never its value.
+    /// A required field is missing or can't be read. The message names the field and the <c>transId</c> when the
+    /// body has one, never another value.
     /// </exception>
     public static ComgateNotification ParseForm(string body)
     {

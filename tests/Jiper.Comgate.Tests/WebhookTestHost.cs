@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Jiper.Comgate.Tests;
 
@@ -19,12 +21,15 @@ internal sealed class WebhookTestHost : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    private WebhookTestHost(WebApplication app)
+    private WebhookTestHost(WebApplication app, WebhookLog log)
     {
         _app = app;
+        Log = log;
     }
 
     public HttpClient Client { get; private set; } = null!;
+
+    public WebhookLog Log { get; }
 
     public IServiceProvider Services => _app.Services;
 
@@ -38,6 +43,7 @@ internal sealed class WebhookTestHost : IAsyncDisposable
         builder.WebHost.UseTestServer();
 
         WebhookTestHost? host = null;
+        WebhookLog logs = new();
         builder.Services.AddComgate(static options =>
             {
                 options.Merchant = DefaultMerchant;
@@ -53,10 +59,11 @@ internal sealed class WebhookTestHost : IAsyncDisposable
             })
             .ConfigurePrimaryHttpMessageHandler(() => host!.SkHandler);
         builder.Services.AddSingleton<Recorder>();
+        builder.Logging.AddProvider(logs);
 
         WebApplication app = builder.Build();
         mapEndpoints(app);
-        host = new WebhookTestHost(app);
+        host = new WebhookTestHost(app, logs);
         await app.StartAsync(TestContext.Current.CancellationToken);
         host.Client = app.GetTestClient();
         return host;
@@ -100,4 +107,38 @@ internal sealed class WebhookTestHost : IAsyncDisposable
 internal sealed class Recorder
 {
     public List<object> Calls { get; } = [];
+}
+
+/// <summary>What the Webhook logged, as <c>level: message</c>.</summary>
+internal sealed class WebhookLog : ILoggerProvider, ILogger
+{
+    private readonly List<string> _messages = [];
+
+    public IReadOnlyList<string> Messages => _messages;
+
+    public ILogger CreateLogger(string categoryName)
+    {
+        return categoryName == "Jiper.Comgate.AspNetCore.ComgateWebhook" ? this : NullLogger.Instance;
+    }
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull
+    {
+        return null;
+    }
+
+    public bool IsEnabled(LogLevel logLevel)
+    {
+        return true;
+    }
+
+    public void Log<TState>(
+        LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        _messages.Add($"{logLevel}: {formatter(state, exception)}");
+    }
+
+    public void Dispose()
+    {
+    }
 }

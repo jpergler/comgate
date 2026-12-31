@@ -36,7 +36,7 @@ internal static partial class ComgateWebhook
             }
             catch (FormatException exception)
             {
-                // The message names the field, never its value, so it is safe to log.
+                // The message has the field's name and the transId, never another value, so it is safe to log.
                 LogMalformed(logger, exception.Message);
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
