@@ -1,0 +1,40 @@
+@model IndexModel
+<h2>2. Set the URLs in the Client Portal</h2>
+@switch (Model.Tunnel.State)
+{
+    case TunnelState.Running:
+        string webhook = Model.Tunnel.PublicUrl + SamplePaths.Webhook;
+        string returnUrl = Model.Tunnel.PublicUrl + SamplePaths.Return;
+        <p class="alert">
+            Set these on an e-shop connection made for testing. On a production connection, real Notifications
+            would come here instead of the e-shop. The address changes with every start of the tunnel.
+        </p>
+        @if (Model.Tunnel.Error is not null)
+        {
+            <p class="alert" role="alert">The tunnel isn't connected yet: @Model.Tunnel.Error</p>
+        }
+        <section>
+            <table>
+                <tr>
+                    <th>Result URL (Webhook)</th>
+                    <td><code>@webhook</code></td>
+                    <td><button type="button" data-copy="@webhook">Copy</button></td>
+                </tr>
+                <tr>
+                    <th>Paid, cancelled and pending URL <span class="muted">(optional, sent with each Payment)</span></th>
+                    <td><code>@returnUrl</code></td>
+                    <td><button type="button" data-copy="@returnUrl">Copy</button></td>
+                </tr>
+            </table>
+        </section>
+        break;
+    case TunnelState.Starting:
+        <p>Waiting for the tunnel's address…</p>
+        break;
+    case TunnelState.Failed:
+        <p class="alert" role="alert">The tunnel isn't running: @Model.Tunnel.Error</p>
+        break;
+    default:
+        <p class="muted">Start the tunnel to get them.</p>
+        break;
+}

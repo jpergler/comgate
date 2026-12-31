@@ -1,0 +1,84 @@
+@model IndexModel
+<h2>Payments</h2>
+@if (Model.Payments.Count == 0)
+{
+    <p class="muted">None created in this run.</p>
+}
+else
+{
+    <section>
+        <table>
+            <tr><th>transId</th><th>refId</th><th>Created</th><th>Status from ComGate</th><th></th></tr>
+            @foreach ((SamplePayment payment, CheckedStatus? status) in Model.Payments)
+            {
+                <tr>
+                    <td><code>@payment.TransId</code></td>
+                    <td>@payment.RefId</td>
+                    <td>@payment.CreatedAt.ToString("HH:mm:ss")</td>
+                    <td>@(status is null ? "not checked yet" : $"{status.Status} ({status.CheckedAt:HH:mm:ss})")</td>
+                    <td>
+                        <a href="@payment.Redirect" target="_blank" rel="noopener">Pay</a>
+                        <form method="post" asp-page="Index" asp-page-handler="Check">
+                            <button name="transId" value="@payment.TransId">Check status</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </table>
+    </section>
+}
+
+<h2>Notifications</h2>
+@if (Model.Notifications.Count == 0)
+{
+    <p class="muted">None received in this run.</p>
+}
+@foreach (ReceivedNotification received in Model.Notifications)
+{
+    InspectedNotification notification = received.Notification;
+    string outcome = received.ResponseStatusCode switch
+    {
+        200 => "accepted: the secret matches and the status was checked with ComGate",
+        400 => "rejected: the library can't read it",
+        401 => "rejected: the secret doesn't match",
+        500 => "failed: the secret matches, but the status check failed",
+        _ => "",
+    };
+    <article>
+        <p>
+            <strong>@received.ReceivedAt.ToString("HH:mm:ss")</strong>
+            @(notification.Format ?? "Unknown format"), <code>@(notification.ContentType ?? "no Content-Type")</code><br>
+            HTTP @received.ResponseStatusCode, @outcome
+        </p>
+        @if ((notification.ParseError ?? received.Error) is { } error)
+        {
+            <p class="alert">@error</p>
+        }
+        @if (notification.Fields.Count > 0)
+        {
+            <section>
+                <table>
+                    <tr><th>Field</th><th>Type</th><th>Value (personal data masked)</th><th>Library</th></tr>
+                    @foreach (NotificationField field in notification.Fields)
+                    {
+                        <tr>
+                            <td><code>@field.Name</code></td>
+                            <td>@field.Type</td>
+                            <td>@field.Value</td>
+                            <td class="@(field.IsRead == false ? "unread" : "")">
+                                @(field.IsRead switch { true => "read", false => "not read", null => "" })
+                            </td>
+                        </tr>
+                    }
+                </table>
+            </section>
+        }
+        @if (notification.AnonymizedBody is { } anonymized)
+        {
+            <p>
+                Anonymised body for a test fixture
+                <button type="button" data-copy="@anonymized">Copy</button>
+            </p>
+        }
+    </article>
+}
